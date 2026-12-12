@@ -120,10 +120,11 @@ const details = z.object({
 export function parseDocument(data: unknown, pid: string): DocumentData {
   const parsed = parse(details, data)
   if (parsed.presentation.id && parsed.presentation.id !== pid) throw Error('课件标识不匹配')
+  // 雨课堂可能只开放部分幻灯片，合法页码可以跳号。仅校验实际返回的页。
   const slides = parsed.slides
     .sort((a, b) => a.index - b.index)
     .map((row, i, rows) => {
-      if (row.index !== i + rows[0]!.index || !row.cover || !site(row.cover))
+      if ((i > 0 && row.index === rows[i - 1]!.index) || !row.cover || !site(row.cover))
         throw Error('第 ' + (i + 1) + ' 页缺失或来源异常')
       return { index: row.index, cover: row.cover }
     })

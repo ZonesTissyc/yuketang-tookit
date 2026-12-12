@@ -53,7 +53,10 @@ async function confirm() {
       const [courses, archived] = await Promise.all(
         [false, true].map((archive) => sendMessage('courses', { source, archive })),
       )
-      if (s.connection?.source.account === source.account) {
+      if (
+        s.connection?.source.account === source.account &&
+        s.connection?.source.origin === source.origin
+      ) {
         s.courses = courses!
         s.archived = archived!
         for (const row of rows.value) delete s.files[row.id]

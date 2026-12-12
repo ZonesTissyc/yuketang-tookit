@@ -87,5 +87,5 @@ export function pathFor(file: Presentation, title: string) {
   ]
     .filter(Boolean)
     .join(' ')
-  return downloadRoot + '/' + lesson.course.folder + '/' + segment(label, 94) + '.pdf'
+  return downloadRoot + '/' + segment(lesson.course.folder) + '/' + segment(label, 94) + '.pdf'
 }

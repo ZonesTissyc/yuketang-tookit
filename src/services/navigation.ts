@@ -9,7 +9,12 @@ async function open(tab: chrome.tabs.Tab | undefined, section?: Section) {
   const source = site(tab?.url) ? tab : undefined
   const destination =
     section ?? (hint(source?.url ?? '').course ? 'files' : source ? 'courses' : 'tasks')
-  const url = base + '#/' + destination + (source ? '?from=' + source.id : '')
+  const context = hint(source?.url ?? '')
+  const route = new URLSearchParams()
+  if (source?.id) route.set('from', String(source.id))
+  if (context.course) route.set('course', context.course)
+  if (context.lesson) route.set('lesson', context.lesson)
+  const url = base + '#/' + destination + (route.size ? '?' + route : '')
   const existing = (await chrome.tabs.query({ url: base + '*' }))[0]
   if (!existing?.id) {
     await chrome.tabs.create({ url })
@@ -18,7 +23,7 @@ async function open(tab: chrome.tabs.Tab | undefined, section?: Section) {
   await chrome.tabs.update(existing.id, { url, active: true })
   await chrome.windows.update(existing.windowId, { focused: true })
 }
-export function navigation(submit?: (source: Source, file: Presentation) => Promise<number>) {
+export function navigation(submit: (source: Source, file: Presentation) => Promise<number>) {
   chrome.action.onClicked.addListener((tab) => void open(tab))
   onMessage('openPanel', ({ data, sender }) => open(sender.tab, data.section))
   onMessage('connect', ({ data }) => connect(data.tabId))
@@ -28,7 +33,7 @@ export function navigation(submit?: (source: Source, file: Presentation) => Prom
     const tab = sender.tab
     if (!tab?.id) throw Error('未找到来源页面')
     const { source, hint: where } = await connect(tab.id)
-    if (where.course && where.lesson && submit) {
+    if (where.course && where.lesson) {
       const course = (await courses(source)).find((c) => c.id === where.course)
       if (course) {
         const { files, errors } = await scan(source, course, where.lesson)

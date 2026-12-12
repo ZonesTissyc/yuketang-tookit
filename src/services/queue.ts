@@ -16,6 +16,7 @@ const alarm = 'queue-recovery'
 export function installQueue() {
   const jobs: ExportTask[] = []
   const db = database()
+  const channel = new Set<string>()
   let current: { id: string; controller: AbortController } | undefined
   let running = false
   const notify = () => chrome.storage.local.set({ taskRevision: crypto.randomUUID() })
@@ -96,6 +97,7 @@ export function installQueue() {
     jobs.push(...(await d.getAll('tasks')).sort((a, b) => a.created - b.created))
     if (jobs.some((j) => active.includes(j.phase))) wake()
   })
+  chrome.runtime.onStartup.addListener(() => void ready.then(drain))
   chrome.alarms.onAlarm.addListener((a) => {
     if (a.name === alarm) void ready.then(drain)
   })
@@ -104,39 +106,44 @@ export function installQueue() {
     await verify(source)
     const batch = crypto.randomUUID()
     const added: ExportTask[] = []
-    for (const file of files) {
-      const key = recordKey(source, file)
-      const prior = jobs.filter((j) => j.key === key && j.phase === 'done' && j.download).at(-1)
-      if (freshOnly && prior?.download) {
-        const found = await lookup(prior.download.id)
-        if (found.exists === 'present') continue
-        if (found.exists === 'unknown') continue
+    try {
+      for (const file of files) {
+        const key = recordKey(source, file)
+        const prior = jobs.filter((j) => j.key === key && j.phase === 'done' && j.download).at(-1)
+        if (freshOnly && prior?.download) {
+          const found = await lookup(prior.download.id)
+          if (found.exists === 'present') continue
+          if (found.exists === 'unknown') continue
+        }
+        if (channel.has(key) || jobs.some((j) => j.key === key && active.includes(j.phase))) continue
+        channel.add(key)
+        const t: ExportTask = {
+          id: crypto.randomUUID(),
+          key,
+          batch,
+          source,
+          file,
+          created: Date.now(),
+          phase: 'waiting',
+          filename: pathFor(file, ''),
+          pages: 0,
+          total: 0,
+          error: '',
+        }
+        added.push(t)
       }
-      if (jobs.some((j) => j.key === key && active.includes(j.phase))) continue
-      const t: ExportTask = {
-        id: crypto.randomUUID(),
-        key,
-        batch,
-        source,
-        file,
-        created: Date.now(),
-        phase: 'waiting',
-        filename: pathFor(file, ''),
-        pages: 0,
-        total: 0,
-        error: '',
+      if (added.length) {
+        const tx = (await db).transaction('tasks', 'readwrite')
+        for (const t of added) void tx.store.put(t)
+        await tx.done
+        jobs.push(...added)
+        await notify()
+        wake()
       }
-      jobs.push(t)
-      added.push(t)
+      return added.length
+    } finally {
+      for (const t of added) channel.delete(t.key)
     }
-    if (added.length) {
-      const tx = (await db).transaction('tasks', 'readwrite')
-      for (const t of added) void tx.store.put(t)
-      await tx.done
-      await notify()
-      wake()
-    }
-    return added.length
   }
   onMessage('enqueue', ({ data }) => enqueue(data.source, data.files, data.freshOnly))
   onMessage('tasks', async ({ data }) => {

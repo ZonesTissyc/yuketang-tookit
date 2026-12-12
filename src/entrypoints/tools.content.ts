@@ -8,7 +8,12 @@ export default defineContentScript({
   runAt: 'document_idle',
   async main(ctx) {
     const child = window.top !== window
-    if (child && !location.pathname.startsWith('/m/v2/lesson/student/')) return
+    if (
+      child &&
+      (!location.pathname.startsWith('/m/v2/lesson/student/') ||
+        window.location.ancestorOrigins[0] !== location.origin)
+    )
+      return
     let enabled = (await chrome.storage.local.get('enhance')).enhance !== false
     let current: Element | undefined,
       remove: (() => void) | undefined,
@@ -64,6 +69,7 @@ export default defineContentScript({
             button.type = 'button'
             button.textContent = label
             button.onclick = async (event) => {
+              if (!event.isTrusted) return
               event.stopPropagation()
               button.disabled = true
               try {

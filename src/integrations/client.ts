@@ -48,7 +48,8 @@ export async function request(
         route: string,
         body: { classroom_id: number; action: number } | null,
       ) => {
-        if (location.origin !== origin) return { status: 401 }
+        if (location.origin !== origin || new URL(route, origin).origin !== origin)
+          return { status: 401 }
         const headers: Record<string, string> = {}
         if (body) {
           const csrf = document.cookie.match(/(?:^|;\s*)csrftoken=([^;]+)/)?.[1]
@@ -65,7 +66,8 @@ export async function request(
           })
           if (!response.ok) return { status: response.status }
           try {
-            return { status: 200, json: await response.json() }
+            const json = await response.json()
+            return { status: 200, json }
           } catch {
             return { status: 401 }
           }
