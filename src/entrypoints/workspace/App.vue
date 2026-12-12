@@ -74,9 +74,11 @@ watch(
 )
 let timer = 0
 function changed(changes: Record<string, chrome.storage.StorageChange>) {
-  if (changes.taskRevision) {
-    clearTimeout(timer)
-    timer = window.setTimeout(() => s.refreshTasks(false), 120)
+  if (changes.taskRevision && !timer) {
+    timer = window.setTimeout(() => {
+      timer = 0
+      void s.refreshTasks(false)
+    }, 120)
   }
 }
 onMounted(() => {

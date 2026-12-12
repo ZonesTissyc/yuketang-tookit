@@ -34,6 +34,7 @@ const list = computed(() =>
     ),
 )
 const failed = computed(() => s.tasks.filter((t) => t.phase === 'failed'))
+const paused = computed(() => s.tasks.filter((t) => t.phase === 'paused'))
 const processing = computed(() => s.tasks.filter((t) => active.includes(t.phase)))
 const completed = computed(() => s.tasks.filter((t) => t.phase === 'done').length)
 async function action(t: ExportTask, action: 'show' | 'cancel' | 'retry' | 'resume') {
@@ -44,8 +45,16 @@ async function action(t: ExportTask, action: 'show' | 'cancel' | 'retry' | 'resu
     s.notice = message(e)
   }
 }
-async function batch(items: ExportTask[], name: 'cancel' | 'retry') {
+async function batch(items: ExportTask[], name: 'cancel' | 'retry' | 'resume') {
   for (const t of [...items].reverse()) await action(t, name)
+}
+async function reconnect() {
+  await s.load()
+  if (!s.connection) {
+    s.notice = s.error
+    return
+  }
+  await batch(paused.value, 'resume')
 }
 onMounted(() => s.refreshTasks())
 </script>
@@ -64,6 +73,10 @@ onMounted(() => s.refreshTasks())
     <button v-if="failed.length" @click="batch(failed, 'retry')">
       重试失败项 ({{ failed.length }})
     </button>
+  </div>
+  <div class="notice" v-if="paused.length">
+    有 {{ paused.length }} 份课件等待原账号重新连接。
+    <button class="push" @click="reconnect">重新连接并恢复</button>
   </div>
   <section class="scroll">
     <article v-for="t in list" :key="t.id" class="line task">

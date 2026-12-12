@@ -10,9 +10,13 @@ const emit = defineEmits<{ change: [] }>()
 const s = useStore(),
   router = useRouter()
 const query = ref(''),
-  term = ref('')
+  term = ref(''),
+  year = ref('')
 const courses = computed(() => (props.archive ? s.archived : s.courses))
 const terms = computed(() => [...new Set(courses.value.map((c) => c.term).filter(Boolean))])
+const years = computed(() =>
+  [...new Set(terms.value.map((t) => t.match(/^20\d\d/)?.[0]).filter(Boolean))].sort().reverse(),
+)
 const pick = computed({
   get: () => (props.archive ? s.archivePick : s.coursePick),
   set: (v: string[]) => {
@@ -23,6 +27,7 @@ const pick = computed({
 const rows = computed(() =>
   courses.value.filter(
     (c) =>
+      (!year.value || c.term.startsWith(year.value)) &&
       (!term.value || c.term === term.value) &&
       [c.name, c.teacher, c.term].join(' ').toLowerCase().includes(query.value.trim().toLowerCase()),
   ),
@@ -33,12 +38,24 @@ function browse(keys: string[]) {
   void router.push('/files')
   void s.scan(keys)
 }
+function restore(id: string) {
+  pick.value = [id]
+  emit('change')
+}
 </script>
 <template>
   <div class="tools">
-    <Search v-model="query" label="搜索课程或教师" /><select aria-label="学期" v-model="term">
+    <Search v-model="query" label="搜索课程或教师" /><select
+      v-if="years.length"
+      aria-label="年份"
+      v-model="year"
+      @change="term = ''"
+    >
+      <option value="">全部年份</option>
+      <option v-for="y in years" :key="y">{{ y }}</option></select
+    ><select aria-label="学期" v-model="term">
       <option value="">全部学期</option>
-      <option v-for="t in terms" :key="t">{{ t }}</option></select
+      <option v-for="t in terms.filter((t) => t.startsWith(year))" :key="t">{{ t }}</option></select
     ><span class="push muted">{{ rows.length }} 门课程</span>
   </div>
   <section class="scroll">
@@ -65,26 +82,18 @@ function browse(keys: string[]) {
         <tr v-for="c in rows" :key="c.id" :class="{ chosen: pick.includes(c.id) }">
           <td><input type="checkbox" :aria-label="c.name" :value="c.id" v-model="pick" /></td>
           <td>
-            <label class="rowname"
-              ><BookOpen /><button v-if="!archive" class="plain title" @click="browse([c.id])">
+            <div class="rowname">
+              <BookOpen /><button v-if="!archive" class="plain title" @click="browse([c.id])">
                 {{ c.name }}</button
-              ><span v-else>{{ c.name }}</span></label
-            ><small class="compact">{{ c.teacher }} {{ c.term }}</small>
+              ><span v-else>{{ c.name }}</span>
+            </div>
+            <small class="compact">{{ c.teacher }} {{ c.term }}</small>
           </td>
           <td class="meta">{{ c.teacher || '—' }}</td>
           <td class="meta">{{ c.term || '—' }}</td>
           <td class="end">
             <button v-if="!archive" class="plain" @click="browse([c.id])">查看课件<ArrowRight /></button
-            ><button
-              v-else
-              class="plain"
-              @click="
-                pick = [c.id]
-                emit('change')
-              "
-            >
-              <RotateCcw />恢复
-            </button>
+            ><button v-else class="plain" @click="restore(c.id)"><RotateCcw />恢复</button>
           </td>
         </tr>
       </tbody>

@@ -27,7 +27,12 @@ const groups = computed(() =>
       })
       return { course, id, files, match }
     })
-    .filter((g) => g.match || g.files?.length),
+    .filter((g) => g.match || g.files?.length)
+    .sort(
+      (a, b) =>
+        Number(Boolean(b.files || s.loading === b.id || s.errors[b.id])) -
+        Number(Boolean(a.files || s.loading === a.id || s.errors[a.id])),
+    ),
 )
 const visible = computed(() =>
   groups.value.flatMap((g) => (folded.value.includes(g.id) ? [] : (g.files?.map(s.key) ?? []))),
@@ -53,6 +58,14 @@ function record(f: Presentation) {
 async function submit(fresh: boolean) {
   if (await s.submit(fresh)) await router.push('/tasks')
 }
+function stopScan() {
+  s.scanId++
+  s.loading = ''
+}
+function scanAll() {
+  folded.value = []
+  void s.scan(groups.value.map((g) => g.id))
+}
 </script>
 <template>
   <div class="tools">
@@ -60,25 +73,8 @@ async function submit(fresh: boolean) {
     <input aria-label="开始日期" type="date" v-model="from" /><span class="muted">至</span
     ><input aria-label="结束日期" type="date" v-model="to" />
     <button v-if="from || to" class="plain" @click="from = to = ''">清除日期</button>
-    <button
-      class="push"
-      v-if="s.loading"
-      @click="
-        s.scanId++
-        s.loading = ''
-      "
-    >
-      停止读取
-    </button>
-    <button
-      class="push"
-      v-else
-      :disabled="!groups.length"
-      @click="
-        folded = []
-        s.scan(groups.map((g) => g.id))
-      "
-    >
+    <button class="push" v-if="s.loading" @click="stopScan">停止读取</button>
+    <button class="push" v-else :disabled="!groups.length" @click="scanAll">
       读取全部 {{ groups.length }} 门
     </button>
   </div>

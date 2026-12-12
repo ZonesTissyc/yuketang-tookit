@@ -27,7 +27,7 @@ export const useStore = defineStore('workspace', {
       return Object.values(state.files).flat()
     },
     picked(): Presentation[] {
-      return this.all.filter((f) => this.selected.includes(recordKey(this.connection!.source,f)))
+      return this.all.filter((f) => this.selected.includes(recordKey(this.connection!.source, f)))
     },
     records(state) {
       return new Map(
@@ -118,8 +118,10 @@ export const useStore = defineStore('workspace', {
           files: this.picked,
           freshOnly,
         })
-        this.notice = n ? '已添加 ' + n + ' 份课件' : '没有新增任务，所选课件已下载或正在处理'
-        this.selected = []
+        this.notice = n
+          ? '已添加 ' + n + ' 份课件'
+          : '没有新增任务。请检查已下载、待核对及进行中的文件。'
+        if (n) this.selected = []
         await this.refreshTasks(false)
         return n > 0
       } catch (e) {
