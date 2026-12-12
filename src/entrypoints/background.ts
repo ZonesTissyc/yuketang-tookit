@@ -1,5 +1,3 @@
-export default defineBackground(() => {
-  chrome.action.onClicked.addListener(() => {
-    void chrome.tabs.create({ url: chrome.runtime.getURL('workspace.html') })
-  })
-})
+import { navigation } from '../services/navigation'
+
+export default defineBackground(() => navigation())
