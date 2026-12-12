@@ -1,51 +1,36 @@
-# 开发与验证
+# 开发指南
 
-## 环境要求
-
-- Microsoft Edge、Google Chrome 或其他支持 Manifest V3 和 File System Access API 的 Chromium 浏览器。
-- Node.js，仅用于本地 JavaScript 语法检查。
-
-项目没有依赖安装和构建步骤。
-
-## 加载扩展
-
-1. 打开 `edge://extensions/` 或 `chrome://extensions/`。
-2. 开启开发人员模式。
-3. 选择“加载解压缩的扩展”。
-4. 选择包含 `manifest.json` 的仓库目录。
-5. 代码修改后点击扩展的“重新加载”。
-
-## 基础检查
+已验证 Node.js 24、pnpm 11、Windows 及 Chromium 159。端到端测试还需要 PATH 中可调用的 OpenSSL。首次安装依赖后，WXT 自动准备类型。
 
 ```powershell
-node --check background.js
-node --check popup.js
-node --check src/services/yuketang-api.js
-node --check src/storage/directory-store.js
-node --check src/storage/task-state.js
-node --check src/shared/platform.js
-node --check src/shared/format.js
-git diff --check
+pnpm install --frozen-lockfile
+pnpm dev
 ```
 
-## 手工回归清单
+| 命令 | 用途 |
+| --- | --- |
+| pnpm typecheck | 准备 WXT 类型并运行 vue-tsc |
+| pnpm test | Vitest 单元测试 |
+| pnpm exec playwright install chromium | 安装与锁文件匹配的测试浏览器 |
+| pnpm test:e2e | 构建并在隔离 Chromium 配置中回归 |
+| pnpm build | 生成 .output/chrome-mv3 |
+| pnpm build:edge | 生成 .output/edge-mv3 |
+| pnpm zip | 在 .output 生成两个浏览器各自的安装包 |
 
-- 长江雨课堂可以读取课程和当前课程标记。
-- 其他雨课堂显示兼容性提示。
-- 单课程和多课程配置正常。
-- 日期过滤和逐课件勾选正常。
-- 目录首次授权、恢复授权和更换目录正常。
-- 宽容模式跳过同名文件。
-- 严格模式跳过同大小文件，并为不同大小文件选择新序号。
-- PDF 页面方向正确且所有图片完整。
-- 取消任务、单项失败和整体失败状态正确。
-- 页面刷新后不显示旧的终态消息。
+在已安装 Edge 的 Windows 上验证 Edge 构建，可使用单独的 PowerShell 会话运行：
 
-## 模块约定
+```powershell
+pnpm build:edge
+$env:YKT_BROWSER = 'msedge'
+$env:BUILD_DIR = '.output/edge-mv3'
+pnpm exec playwright test
+```
 
-- `popup.js` 只处理界面和用户操作。
-- `background.js` 只负责任务编排和消息路由。
-- 站点接口放入 `src/services/`。
-- 持久化逻辑放入 `src/storage/`。
-- 无浏览器业务依赖的通用代码放入 `src/shared/`。
-- 新功能先更新对应中文文档，再修改代码。
+自动化测试使用临时配置和本地 HTTPS 图片服务。证书仅供该次测试浏览器会话使用。测试报告输出目录会在下一次运行时重置。用 YKT_SCREENSHOTS 指定额外的界面截图保存目录。不要将测试输出指向已有下载目录。
+
+## 开发检查
+
+- 业务代码使用严格 TypeScript。新增接口在站点适配层定义运行时校验。
+- 所有测试使用隔离配置。真实账号写入需要用户明确授权，并核对写入前后的状态。
+- 提交前检查类型、单元测试、端到端测试、构建和 git diff --check。提交信息使用中文。
+- 商店更新须沿用原 Edge 条目，不创建重复条目。本地加载的扩展 ID 与商店 ID 可能不同。
