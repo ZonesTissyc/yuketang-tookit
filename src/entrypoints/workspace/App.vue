@@ -18,6 +18,11 @@ import { useStore } from '../../features/store'
 import Courses from '../../features/Courses.vue'
 import FilesPanel from '../../features/Files.vue'
 import { active } from '../../shared/model'
+import { sendMessage } from '../../messaging'
+import ArchiveDialog from '../../features/ArchiveDialog.vue'
+import { message } from '../../features/store'
+const dialog = ref<InstanceType<typeof ArchiveDialog>>()
+const archiveState = ref('')
 const route = useRoute(),
   s = useStore()
 const sections = [
@@ -43,6 +48,27 @@ watch(
     s.notice = ''
     const id = Number(route.query.from)
     if (id || (!s.ready && !s.busy)) void reload(id || undefined)
+  },
+  { immediate: true },
+)
+watch(
+  () => [route.path, s.connection, s.busy],
+  async (_, __, onCleanup) => {
+    if (route.path !== '/archive' || !s.connection || s.busy) return
+    let alive = true
+    onCleanup(() => {
+      alive = false
+    })
+    archiveState.value = '正在读取归档…'
+    try {
+      const list = await sendMessage('courses', { source: s.connection.source, archive: true })
+      if (alive) {
+        s.archived = list
+        archiveState.value = ''
+      }
+    } catch (e) {
+      if (alive) archiveState.value = message(e)
+    }
   },
   { immediate: true },
 )
@@ -118,11 +144,15 @@ onUnmounted(() => {
           /></a>
           <button @click="reload()">重新连接</button>
         </div>
-        <Courses v-else-if="route.path === '/courses'" />
+        <Courses v-else-if="route.path === '/courses'" @change="dialog?.show(true)" />
+        <div class="empty" v-else-if="route.path === '/archive' && archiveState">{{ archiveState }}</div>
+        <Courses v-else-if="route.path === '/archive'" archive @change="dialog?.show(false)" />
+
         <FilesPanel v-else-if="route.path === '/files'" />
       </template>
       <Tasks v-else-if="route.path === '/tasks'" />
       <Settings v-else-if="route.path === '/settings'" />
+      <ArchiveDialog ref="dialog" />
     </main>
   </div>
 </template>
