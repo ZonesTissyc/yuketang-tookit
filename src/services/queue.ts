@@ -1,0 +1,179 @@
+import { database } from '../storage/tasks'
+import {
+  active,
+  pathFor,
+  recordKey,
+  type ExportTask,
+  type Source,
+  type Presentation,
+} from '../shared/model'
+import { documentData } from '../integrations/api'
+import { SessionError, problem, verify } from '../integrations/client'
+import { downloadPdf, lookup, waitForDownload, withPdf } from './download'
+import { onMessage } from '../messaging'
+
+const alarm = 'queue-recovery'
+export function installQueue() {
+  const jobs: ExportTask[] = []
+  const db = database()
+  let current: { id: string; controller: AbortController } | undefined
+  let running = false
+  const notify = () => chrome.storage.local.set({ taskRevision: crypto.randomUUID() })
+  async function save(t: ExportTask, patch: Partial<ExportTask>) {
+    Object.assign(t, patch)
+    await (await db).put('tasks', t)
+    await notify()
+  }
+  async function run(t: ExportTask, signal: AbortSignal) {
+    try {
+      // 先核对上次已经交给浏览器的下载，避免后台重启后写出第二份。
+      if (t.phase === 'saving') {
+        const id =
+          t.download?.id ??
+          (t.pendingUrl ? (await chrome.downloads.search({ url: t.pendingUrl }))[0]?.id : undefined)
+        if (id === undefined) throw Error('未找到下载记录，请先核对本地文件')
+        await waitForDownload(id, signal)
+        await save(t, { phase: 'done', download: await lookup(id), pendingUrl: undefined })
+        return
+      }
+      await save(t, { phase: 'reading', pages: 0, total: 0, error: '' })
+      const data = await documentData(t.source, t.file)
+      signal.throwIfAborted()
+      const filename = pathFor(t.file, data.title)
+      await save(t, { phase: 'images', total: data.slides.length, filename })
+      await withPdf(
+        data.slides,
+        signal,
+        (n) => {
+          if (!signal.aborted) {
+            t.phase = n < 0 ? 'creating' : 'images'
+            if (n >= 0) t.pages = n
+            void notify()
+          }
+        },
+        async (url) => {
+          await verify(t.source)
+          signal.throwIfAborted()
+          await save(t, { phase: 'saving', pendingUrl: url })
+          signal.throwIfAborted()
+          const id = await downloadPdf(url, filename)
+          await save(t, { download: { id, exists: 'unknown' } })
+          await waitForDownload(id, signal)
+          await save(t, { phase: 'done', pendingUrl: undefined, download: await lookup(id) })
+        },
+      )
+    } catch (e) {
+      const phase = signal.aborted ? 'cancelled' : e instanceof SessionError ? 'paused' : 'failed'
+      await save(t, { phase, error: signal.aborted ? '' : problem(e), pendingUrl: undefined })
+      if (phase === 'paused') {
+        for (const j of jobs)
+          if (j.phase === 'waiting' && j.source.tabId === t.source.tabId)
+            await save(j, { phase, error: t.error })
+      }
+    }
+  }
+  async function drain() {
+    if (running) return
+    running = true
+    try {
+      while (true) {
+        const job = jobs.find((t) => active.includes(t.phase))
+        if (!job) break
+        current = { id: job.id, controller: new AbortController() }
+        await run(job, current.controller.signal)
+        current = undefined
+      }
+    } finally {
+      running = false
+      if (!jobs.some((j) => active.includes(j.phase))) await chrome.alarms.clear(alarm)
+    }
+  }
+  function wake() {
+    void chrome.alarms.create(alarm, { periodInMinutes: 1 })
+    void drain()
+  }
+  const ready = db.then(async (d) => {
+    jobs.push(...(await d.getAll('tasks')).sort((a, b) => a.created - b.created))
+    if (jobs.some((j) => active.includes(j.phase))) wake()
+  })
+  chrome.alarms.onAlarm.addListener((a) => {
+    if (a.name === alarm) void ready.then(drain)
+  })
+  async function enqueue(source: Source, files: Presentation[], freshOnly: boolean) {
+    await ready
+    await verify(source)
+    const batch = crypto.randomUUID()
+    const added: ExportTask[] = []
+    for (const file of files) {
+      const key = recordKey(source, file)
+      const prior = jobs.filter((j) => j.key === key && j.phase === 'done' && j.download).at(-1)
+      if (freshOnly && prior?.download) {
+        const found = await lookup(prior.download.id)
+        if (found.exists === 'present') continue
+        if (found.exists === 'unknown') continue
+      }
+      if (jobs.some((j) => j.key === key && active.includes(j.phase))) continue
+      const t: ExportTask = {
+        id: crypto.randomUUID(),
+        key,
+        batch,
+        source,
+        file,
+        created: Date.now(),
+        phase: 'waiting',
+        filename: pathFor(file, ''),
+        pages: 0,
+        total: 0,
+        error: '',
+      }
+      jobs.push(t)
+      added.push(t)
+    }
+    if (added.length) {
+      const tx = (await db).transaction('tasks', 'readwrite')
+      for (const t of added) void tx.store.put(t)
+      await tx.done
+      await notify()
+      wake()
+    }
+    return added.length
+  }
+  onMessage('enqueue', ({ data }) => enqueue(data.source, data.files, data.freshOnly))
+  onMessage('tasks', async ({ data }) => {
+    await ready
+    if (data.verify)
+      for (const j of jobs)
+        if (j.phase === 'done' && j.download) {
+          const result = await lookup(j.download.id)
+          if (j.download.exists !== result.exists) await save(j, { download: result })
+        }
+    return jobs.map(({ pendingUrl, ...t }) => t)
+  })
+  onMessage('control', async ({ data }) => {
+    await ready
+    const t = jobs.find((t) => t.id === data.id)
+    if (!t) throw Error('任务不存在')
+    if (data.action === 'cancel') {
+      if (current?.id === t.id) current.controller.abort()
+      else if (t.phase === 'waiting' || t.phase === 'paused')
+        await save(t, { phase: 'cancelled', error: '' })
+      return
+    }
+    if (data.action === 'show' && t.download) {
+      await chrome.downloads.show(t.download.id)
+      return
+    }
+    if (active.includes(t.phase)) return
+    const source = data.source ?? t.source
+    if (recordKey(source, t.file) !== t.key) throw Error('请先连接原站点和原账号')
+    if (t.phase === 'done') {
+      await enqueue(source, [t.file], false)
+      return
+    }
+    await verify(source)
+    if (jobs.some((j) => j.key === t.key && active.includes(j.phase))) return
+    await save(t, { source, phase: 'waiting', download: undefined, error: '', pages: 0, total: 0 })
+    wake()
+  })
+  return (source: Source, file: Presentation) => enqueue(source, [file], false)
+}

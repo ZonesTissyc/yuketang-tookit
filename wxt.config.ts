@@ -7,7 +7,7 @@ export default defineConfig({
     name: '雨课堂工具助手',
     description: '在雨课堂网页保存课件 PDF，批量下载和归档课程。',
     minimum_chrome_version: '116',
-    permissions: ['storage', 'scripting', 'downloads', 'offscreen', 'alarms'],
+    permissions: ['storage', 'scripting', 'downloads', 'downloads.open', 'offscreen', 'alarms'],
     host_permissions: ['https://*.yuketang.cn/*'],
     action: { default_title: '打开雨课堂工具助手' },
     icons: {

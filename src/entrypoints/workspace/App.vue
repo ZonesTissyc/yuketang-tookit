@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import Tasks from '../../features/Tasks.vue'
+import Settings from '../../features/Settings.vue'
 import { ref, computed, watch, onMounted, onUnmounted } from 'vue'
 import { useRoute } from 'vue-router'
 import {
@@ -119,6 +121,8 @@ onUnmounted(() => {
         <Courses v-else-if="route.path === '/courses'" />
         <FilesPanel v-else-if="route.path === '/files'" />
       </template>
+      <Tasks v-else-if="route.path === '/tasks'" />
+      <Settings v-else-if="route.path === '/settings'" />
     </main>
   </div>
 </template>

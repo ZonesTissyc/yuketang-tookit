@@ -1,3 +1,4 @@
 import { navigation } from '../services/navigation'
 
-export default defineBackground(() => navigation())
+import { installQueue } from '../services/queue'
+export default defineBackground(() => navigation(installQueue()))
