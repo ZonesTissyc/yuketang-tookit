@@ -1,0 +1,41 @@
+{
+  "name": "yuketang-tookit",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "packageManager": "pnpm@11.25.0",
+  "scripts": {
+    "dev": "wxt",
+    "build": "wxt build",
+    "build:edge": "wxt build -b edge",
+    "typecheck": "wxt prepare && vue-tsc --noEmit",
+    "test": "vitest run tests/unit",
+    "test:e2e": "pnpm build && playwright test",
+    "zip": "wxt zip && wxt zip -b edge",
+    "postinstall": "wxt prepare"
+  },
+  "dependencies": {
+    "@webext-core/messaging": "^2.3.0",
+    "lucide-vue-next": "^0.577.0",
+    "pdf-lib": "1.17.1",
+    "pinia": "^3.0.0",
+    "reka-ui": "^2.5.0",
+    "vue": "3.5.45",
+    "vue-router": "^4.5.0",
+    "zod": "^4.0.0",
+    "idb": "^8.0.0"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.65.1",
+    "@types/chrome": "latest",
+    "@types/node": "^24",
+    "@wxt-dev/module-vue": "1.0.3",
+    "typescript": "~5.9.3",
+    "vite": "7.3.8",
+    "vitest": "^4.0.0",
+    "vue-tsc": "3.4.1",
+    "wxt": "0.21.5",
+    "prettier": "^3.6.0"
+  }
+}
