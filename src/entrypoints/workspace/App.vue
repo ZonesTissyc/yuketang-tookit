@@ -1,1 +1,124 @@
-<template><main>雨课堂工具助手</main></template>
+<script setup lang="ts">
+import { ref, computed, watch, onMounted, onUnmounted } from 'vue'
+import { useRoute } from 'vue-router'
+import {
+  BookOpen,
+  Files,
+  Archive,
+  Settings2,
+  ArrowDownToLine,
+  RefreshCw,
+  PanelLeft,
+  ExternalLink,
+  X,
+} from 'lucide-vue-next'
+import { useStore } from '../../features/store'
+import Courses from '../../features/Courses.vue'
+import FilesPanel from '../../features/Files.vue'
+import { active } from '../../shared/model'
+const route = useRoute(),
+  s = useStore()
+const sections = [
+  { path: '/courses', name: '我的课程', icon: BookOpen },
+  { path: '/files', name: '课件管理', icon: Files },
+  { path: '/archive', name: '课程归档', icon: Archive },
+  { path: '/tasks', name: '下载任务', icon: ArrowDownToLine },
+  { path: '/settings', name: '设置', icon: Settings2 },
+]
+const section = computed(() => sections.find((n) => n.path === route.path))
+const pending = computed(() => s.tasks.filter((t) => active.includes(t.phase)).length)
+const collapsed = ref(false)
+const origin = computed(() => s.connection?.source.origin)
+async function reload(tabId?: number) {
+  await s.load(tabId)
+  const { course, lesson } = s.connection?.hint ?? {}
+  if (route.path === '/files' && course) await s.scan([course], lesson)
+}
+watch(
+  () => route.fullPath,
+  () => {
+    if (!section.value) return
+    s.notice = ''
+    const id = Number(route.query.from)
+    if (id || (!s.ready && !s.busy)) void reload(id || undefined)
+  },
+  { immediate: true },
+)
+let timer = 0
+function changed(changes: Record<string, chrome.storage.StorageChange>) {
+  if (changes.taskRevision) {
+    clearTimeout(timer)
+    timer = window.setTimeout(() => s.refreshTasks(false), 120)
+  }
+}
+onMounted(() => {
+  void s.refreshTasks()
+  chrome.storage.local.onChanged.addListener(changed)
+})
+onUnmounted(() => {
+  clearTimeout(timer)
+  chrome.storage.local.onChanged.removeListener(changed)
+})
+</script>
+<template>
+  <div class="layout" :class="{ collapsed }">
+    <aside>
+      <div class="brand"><img src="/icons/icon-32.png" alt="" /><strong>雨课堂工具助手</strong></div>
+      <nav aria-label="主导航">
+        <RouterLink v-for="n in sections" :key="n.path" :to="n.path" :title="n.name" :aria-label="n.name"
+          ><component :is="n.icon" /><span>{{ n.name }}</span
+          ><small v-if="n.path === '/tasks' && pending" class="push">{{ pending }}</small></RouterLink
+        >
+      </nav>
+      <a
+        class="source"
+        :href="origin || 'https://changjiang.yuketang.cn/v2/web/index'"
+        target="_blank"
+        rel="noopener"
+        title="打开雨课堂"
+        ><ExternalLink /><span>{{
+          origin?.includes('changjiang.') ? '长江雨课堂' : origin ? '雨课堂' : '前往登录'
+        }}</span></a
+      >
+    </aside>
+    <main>
+      <header>
+        <button class="icon menu" aria-label="切换导航" @click="collapsed = !collapsed">
+          <PanelLeft />
+        </button>
+        <h1>{{ section?.name }}</h1>
+        <button
+          class="icon push"
+          aria-label="刷新"
+          title="刷新"
+          v-if="route.path !== '/settings'"
+          :disabled="s.busy || !!s.loading"
+          @click="route.path === '/tasks' ? s.refreshTasks() : reload()"
+        >
+          <RefreshCw />
+        </button>
+      </header>
+      <div role="status" class="notice" v-if="s.notice">
+        {{ s.notice
+        }}<button class="plain push" aria-label="关闭提示" @click="s.notice = ''"><X /></button>
+      </div>
+      <template v-if="['/courses', '/archive', '/files'].includes(route.path)">
+        <div class="empty" v-if="s.busy && !s.connection">正在读取课程…</div>
+        <div class="empty" v-else-if="s.error || !s.connection">
+          <BookOpen />
+          <p>{{ s.error || '正在连接雨课堂…' }}</p>
+          <a
+            class="button"
+            href="https://changjiang.yuketang.cn/v2/web/index"
+            target="_blank"
+            rel="noopener"
+            >打开长江雨课堂<ExternalLink
+          /></a>
+          <button @click="reload()">重新连接</button>
+        </div>
+        <Courses v-else-if="route.path === '/courses'" />
+        <FilesPanel v-else-if="route.path === '/files'" />
+      </template>
+    </main>
+  </div>
+</template>
