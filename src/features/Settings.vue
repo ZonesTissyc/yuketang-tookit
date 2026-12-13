@@ -1,7 +1,9 @@
 <script setup lang="ts">
 import { SwitchRoot, SwitchThumb } from 'reka-ui'
 import { onMounted, ref } from 'vue'
-import { downloadRoot } from '../shared/model'
+import { defaultLocation } from '../shared/model'
+import ProjectLinks from './ProjectLinks.vue'
+import HelpLinks from './HelpLinks.vue'
 const enhance = ref(true)
 onMounted(async () => {
   enhance.value = (await chrome.storage.local.get('enhance')).enhance !== false
@@ -26,7 +28,8 @@ const version = chrome.runtime.getManifest().version
     </div>
     <div class="line">
       <div>
-        保存位置<small>浏览器默认下载目录 / {{ downloadRoot }} / 课程名称</small>
+        默认保存位置<small>{{ defaultLocation }} / 课程名称</small>
+        <small>如果另选了保存位置，可在「下载任务」中点击「显示所在文件夹」定位文件。</small>
       </div>
     </div>
     <div class="line">
@@ -35,7 +38,28 @@ const version = chrome.runtime.getManifest().version
       </div>
     </div>
     <div class="line">
-      <div>雨课堂工具助手 {{ version }}<small>非官方扩展 · 任务记录保存在本地</small></div>
+      <div>
+        雨课堂工具助手 {{ version }}
+        <small>支持跨课程批量导出 PDF 课件、归档和恢复课程。任务记录保存在本地。</small>
+      </div>
     </div>
+    <HelpLinks />
+    <ProjectLinks rows />
+    <p class="muted">
+      本插件并非由雨课堂官方开发，仅供学习使用。<br />
+      项目开源，不以营利为目的。
+    </p>
   </section>
 </template>
+<style scoped>
+.settings {
+  display: flex;
+  flex-direction: column;
+}
+.muted {
+  margin-top: auto;
+  padding-top: 24px;
+  text-align: center;
+  text-wrap: balance;
+}
+</style>

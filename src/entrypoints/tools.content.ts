@@ -1,7 +1,7 @@
 import { installDrawer } from '../components/drawer'
 import { hint } from '../integrations/location'
 import { sendMessage } from '../messaging'
-import type { Section } from '../shared/model'
+import { defaultLocation, type Section } from '../shared/model'
 
 export default defineContentScript({
   matches: ['https://*.yuketang.cn/*'],
@@ -82,6 +82,7 @@ export default defineContentScript({
           const add = (label: string, section?: Section) => {
             const button = document.createElement('button')
             button.type = 'button'
+            if (child) button.title = '默认保存到 ' + defaultLocation + ' / 课程名称'
             const text = document.createElement('span')
             text.textContent = label
             const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg')
@@ -118,7 +119,10 @@ export default defineContentScript({
               } finally {
                 button.disabled = false
                 ctx.setTimeout(() => {
-                  if (!button.disabled) text.textContent = label
+                  if (!button.disabled) {
+                    text.textContent = label
+                    if (child) button.title = '默认保存到 ' + defaultLocation + ' / 课程名称'
+                  }
                 }, 4000)
               }
             }

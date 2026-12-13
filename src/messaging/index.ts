@@ -9,9 +9,9 @@ export interface Connection {
   hint: LocationHint
 }
 export type Change = { source: Source; ids: string[]; archive: boolean }
-export type Notice = { text: string; tone: 'success' | 'warning' | 'error' }
+export type Notice = { text: string; tone: 'info' | 'success' | 'warning' | 'error'; detail?: string }
 export type Display =
-  | { section: Section; resume?: boolean }
+  | { section: Section; resume?: boolean; ongoing?: boolean }
   | { notice: Notice }
   | { progress: string }
   | { close: true; auto?: boolean }
@@ -22,7 +22,7 @@ interface Protocol {
   workspaceNotice(input: { tabId: number; notice: Notice }): Promise<void>
   ownTab(input: Record<string, never>): Promise<number>
   connect(input: { tabId?: number }): Promise<Connection>
-  openPanel(input: { section: Section }): Promise<void>
+  openPanel(input: { section: Section; ongoing?: boolean }): Promise<void>
   quick(input: Record<string, never>): Promise<string>
   courses(input: { source: Source; archive: boolean }): Promise<Course[]>
   scan(input: { source: Source; course: Course; lesson?: string }): Promise<ScanResult>

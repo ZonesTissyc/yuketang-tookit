@@ -26,9 +26,13 @@ $env:BUILD_DIR = '.output/edge-mv3'
 pnpm exec playwright test
 ```
 
-自动化测试使用临时配置和本地 HTTPS 图片服务。证书仅供该次测试浏览器会话使用。测试报告输出目录会在下一次运行时重置。用 YKT_SCREENSHOTS 指定额外的界面截图保存目录。不要将测试输出指向已有下载目录。
+自动化测试使用临时配置和本地 HTTPS 图片服务。证书仅供该次测试浏览器会话使用。测试结果默认写入 `test-results/`，下次运行时会重置。需要截图时可设置 `$env:YKT_SCREENSHOTS = '.local/screenshots'`。不要把测试输出写入 `docs/` 或已有下载目录。
+
+历史验收记录及其专用截图保存在 [tests/verification/](../tests/verification/)。`docs/images/` 仅存放 README 和正式文档引用的配图。
 
 ## 开发检查
+
+发布新版本时，在 `src/shared/releases.ts` 的更新日志首项填写与 `package.json` 一致的版本和中文摘要。手动安装版识别 GitHub 正式发布的三段数字版本，可带 v 前缀。首次安装测试使用独立 Chromium 配置。端到端测试模拟版本接口，不访问真实账号。未指定 YKT_FIXTURES 时，可用 YKT_SCREENSHOTS 生成 home、save、batch、archive 和 result 五张 PNG，核对后用于 `public/guide/`。
 
 - 业务代码使用严格 TypeScript。新增接口在站点适配层定义运行时校验。
 - 所有测试使用隔离配置。真实账号写入需要用户明确授权，并核对写入前后的状态。

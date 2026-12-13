@@ -4,6 +4,9 @@ import { useRoute } from 'vue-router'
 import { LayoutGrid, Pin, PinOff, ExternalLink, X, Settings, RefreshCw } from 'lucide-vue-next'
 import { sendMessage } from '../messaging'
 import { useStore } from './store'
+import ProjectLinks from './ProjectLinks.vue'
+import { useUpdates } from './updates'
+const updates = useUpdates()
 import type { Section } from '../shared/model'
 const s = useStore(),
   route = useRoute(),
@@ -14,13 +17,17 @@ function pin() {
   void sendMessage('drawer', { pin: pinned.value })
 }
 function expand() {
-  void sendMessage('openPanel', { section: route.path.slice(1) as Section })
+  void sendMessage('openPanel', {
+    section: route.path.slice(1) as Section,
+    ongoing: route.query.ongoing === '1',
+  })
 }
 </script>
 <template>
   <header>
     <LayoutGrid class="logo" />
     <h1>雨课堂工具助手</h1>
+    <ProjectLinks />
     <button
       class="icon push"
       title="刷新"
@@ -44,6 +51,12 @@ function expand() {
     >
     <RouterLink to="/archive">课程归档</RouterLink>
     <RouterLink to="/tasks">下载任务</RouterLink>
-    <RouterLink to="/settings" title="设置" aria-label="设置"><Settings /></RouterLink>
+    <RouterLink
+      to="/settings"
+      :class="{ 'new-release': updates.highlight }"
+      :title="updates.highlight ? '设置 · 有新版本' : '设置'"
+      aria-label="设置"
+      ><Settings
+    /></RouterLink>
   </nav>
 </template>

@@ -10,7 +10,7 @@ import {
 import { documentData } from '../integrations/api'
 import { SessionError, problem, verify } from '../integrations/client'
 import { downloadPdf, lookup, waitForDownload, withPdf } from './download'
-import { summary } from '../shared/summary'
+import { downloadStarted, summary } from '../shared/summary'
 import { receipt, deliver, type Receipt } from './receipt'
 import { onMessage, sendMessage } from '../messaging'
 
@@ -168,6 +168,7 @@ export function installQueue() {
         for (const t of added) void tx.store.put(t)
         await tx.done
         jobs.push(...added)
+        await deliver(target, downloadStarted(added.length))
         await notify()
         await settle(batch)
         wake()
@@ -251,8 +252,15 @@ export function installQueue() {
       void tx.store.put(t)
     }
     await tx.done
+    await deliver(target, downloadStarted(accepted.length))
     await notify()
     wake()
   })
-  return (source: Source, file: Presentation) => enqueue(source, [file], false)
+  return {
+    submit: (source: Source, file: Presentation) => enqueue(source, [file], false),
+    ongoing: async () => {
+      await ready
+      return jobs.filter((t) => active.includes(t.phase))
+    },
+  }
 }

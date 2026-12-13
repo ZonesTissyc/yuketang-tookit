@@ -134,11 +134,7 @@ export const useStore = defineStore('workspace', {
           files: this.picked,
           freshOnly,
         })
-        this.notice = this.drawer
-          ? ''
-          : n
-            ? '已添加 ' + n + ' 份课件'
-            : '没有新增任务。请检查已下载、待核对及进行中的文件。'
+        this.notice = this.drawer || n ? '' : '没有新增任务。请检查已下载、待核对及进行中的文件。'
         if (n) this.selected = []
         await this.refreshTasks(false)
         return n > 0

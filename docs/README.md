@@ -8,7 +8,5 @@
 - [平台适配](platform-compatibility.md)
 - [架构和接口](architecture.md)
 - [开发与测试](development.md)
-- [1.1.0 验收报告](verification-1.1.md)
-- [1.0.0 验收报告](verification.md)
 
 产品和界面规范见 [PRODUCT.md](../PRODUCT.md) 与 [DESIGN.md](../DESIGN.md)。

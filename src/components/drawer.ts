@@ -96,10 +96,14 @@ export function installDrawer(ctx: ContentScriptContext) {
       path = location.href
       frame = document.createElement('iframe')
       frame.title = '雨课堂工具助手'
-      frame.src = chrome.runtime.getURL('workspace.html') + '?drawer=' + data.section
+      frame.src =
+        chrome.runtime.getURL('workspace.html') +
+        '?drawer=' +
+        data.section +
+        (data.ongoing ? '&ongoing=1' : '')
       root.replaceChildren(style, handle, frame)
       document.body.append(host)
-    } else if (!data.resume) frame.contentWindow?.postMessage({ section: data.section }, origin)
+    } else frame.contentWindow?.postMessage(data, origin)
     focus = document.activeElement as HTMLElement
     void host.offsetWidth
     host.setAttribute('open', '')

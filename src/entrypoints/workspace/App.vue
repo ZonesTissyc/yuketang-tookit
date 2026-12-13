@@ -1,5 +1,8 @@
 <script setup lang="ts">
 import DrawerHeader from '../../features/DrawerHeader.vue'
+import ProjectLinks from '../../features/ProjectLinks.vue'
+import ReleasePrompt from '../../features/ReleasePrompt.vue'
+import { useUpdates } from '../../features/updates'
 import Tasks from '../../features/Tasks.vue'
 import Settings from '../../features/Settings.vue'
 import { ref, computed, watch, onMounted, onUnmounted } from 'vue'
@@ -36,6 +39,7 @@ const sections = [
 ]
 const section = computed(() => sections.find((n) => n.path === route.path))
 const pending = computed(() => s.tasks.filter((t) => active.includes(t.phase)).length)
+const updates = useUpdates()
 const collapsed = ref(false)
 const origin = computed(() => s.connection?.source.origin)
 async function reload(tabId?: number) {
@@ -45,7 +49,7 @@ async function reload(tabId?: number) {
     s.direct = !!course
     s.scope = course ? [course] : s.scope.filter((id) => s.courses.some((c) => c.id === id))
     if (course && !s.courses.some((c) => c.id === course)) s.error = '当前课程不在可访问的课程列表中'
-    if (s.scope.length) await s.scan(s.scope, lesson)
+    if (s.scope.length && route.path !== '/tasks') await s.scan(s.scope, lesson)
   } else if (route.path === '/files' && course) await s.scan([course], lesson)
 }
 watch(
@@ -56,6 +60,15 @@ watch(
     if (s.drawer && route.path === '/archive') archived.value = false
     const id = Number(route.query.from)
     if (id || (!s.ready && !s.busy)) void reload(id || undefined)
+    else if (
+      s.drawer &&
+      s.direct &&
+      route.path === '/files' &&
+      !s.busy &&
+      !s.loading &&
+      s.scope.some((course) => !s.files[course])
+    )
+      void s.scan(s.scope)
   },
   { immediate: true },
 )
@@ -90,10 +103,12 @@ function changed(changes: Record<string, chrome.storage.StorageChange>) {
   }
 }
 onMounted(() => {
-  void s.refreshTasks()
+  void updates.start()
+  if (route.path !== '/tasks') void s.refreshTasks()
   chrome.storage.local.onChanged.addListener(changed)
 })
 onUnmounted(() => {
+  updates.stop()
   clearTimeout(timer)
   chrome.storage.local.onChanged.removeListener(changed)
 })
@@ -101,9 +116,19 @@ onUnmounted(() => {
 <template>
   <div class="layout" :class="{ collapsed, drawer: s.drawer }">
     <aside v-if="!s.drawer">
-      <div class="brand"><img src="/icons/icon-32.png" alt="" /><strong>雨课堂工具助手</strong></div>
+      <div class="brand">
+        <img src="/icons/icon-32.png" alt="" />
+        <strong>雨课堂工具助手</strong>
+        <ProjectLinks />
+      </div>
       <nav aria-label="主导航">
-        <RouterLink v-for="n in sections" :key="n.path" :to="n.path" :title="n.name" :aria-label="n.name"
+        <RouterLink
+          v-for="n in sections"
+          :key="n.path"
+          :to="n.path"
+          :class="{ 'new-release': n.path === '/settings' && updates.highlight }"
+          :title="n.name"
+          :aria-label="n.name"
           ><component :is="n.icon" /><span>{{ n.name }}</span
           ><small v-if="n.path === '/tasks' && pending" class="push">{{ pending }}</small></RouterLink
         >
@@ -137,6 +162,7 @@ onUnmounted(() => {
           <RefreshCw />
         </button>
       </header>
+      <ReleasePrompt v-if="s.drawer && route.path !== '/settings'" />
       <div role="status" class="notice" v-if="s.notice">
         {{ s.notice
         }}<button class="plain push" aria-label="关闭提示" @click="s.notice = ''"><X /></button>
@@ -170,7 +196,11 @@ onUnmounted(() => {
 
         <FilesPanel v-else-if="route.path === '/files'" />
       </template>
-      <Tasks v-else-if="route.path === '/tasks'" />
+      <Tasks
+        v-else-if="route.path === '/tasks'"
+        :key="route.fullPath"
+        :ongoing="route.query.ongoing === '1'"
+      />
       <Settings v-else-if="route.path === '/settings'" />
       <ArchiveDialog ref="dialog" />
     </main>

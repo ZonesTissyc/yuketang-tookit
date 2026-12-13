@@ -1,10 +1,10 @@
 <script setup lang="ts">
 import { ref, computed } from 'vue'
-import { ChevronRight, ChevronDown, Download, FileText, RefreshCw } from 'lucide-vue-next'
+import { ChevronRight, ChevronDown, Download, FileText, FolderOpen, RefreshCw } from 'lucide-vue-next'
 import { useRouter } from 'vue-router'
 import { useStore } from './store'
 import { selectionInfo, toggleRange } from './selection'
-import { day, type Presentation } from '../shared/model'
+import { day, courseLocation, type Presentation } from '../shared/model'
 import { sendMessage } from '../messaging'
 import Search from '../components/Search.vue'
 const s = useStore(),
@@ -141,14 +141,43 @@ function scanAll() {
     <div v-if="!groups.length" class="empty">没有匹配的课程或课件</div>
   </section>
   <footer v-if="s.selected.length">
+    <div class="destination muted">
+      <FolderOpen aria-hidden="true" />
+      <span id="download-location"
+        >默认保存到浏览器下载目录 / <br v-if="s.drawer" />{{ courseLocation(s.picked) }}</span
+      >
+    </div>
     <strong>已选 {{ s.selected.length }} 份</strong
     ><span class="muted" v-if="info.hidden">{{ info.hidden }} 份不在当前结果</span
     ><button class="plain" @click="s.selected = []">清空</button>
-    <button v-if="!s.drawer" class="push" :disabled="s.busy" @click="submit(true)">
+    <button
+      v-if="!s.drawer"
+      class="push"
+      aria-describedby="download-location"
+      :disabled="s.busy"
+      @click="submit(true)"
+    >
       仅下载未下载项
     </button>
-    <button class="primary push" :disabled="s.busy" @click="submit(false)">
+    <button
+      class="primary push"
+      aria-describedby="download-location"
+      :disabled="s.busy"
+      @click="submit(false)"
+    >
       <Download />下载 {{ s.picked.length }} 份 PDF
     </button>
   </footer>
 </template>
+<style scoped>
+.destination {
+  flex-basis: 100%;
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  overflow-wrap: anywhere;
+}
+.destination svg {
+  margin-top: 1px;
+}
+</style>

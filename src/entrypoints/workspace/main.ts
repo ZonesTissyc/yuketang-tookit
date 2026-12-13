@@ -21,18 +21,20 @@ async function start() {
   if (drawer) {
     s.drawer = true
     s.tabId = id
-    const navigate = (section: unknown) => {
+    const navigate = (section: unknown, ongoing = false, resume = false) => {
+      if (resume && !router.currentRoute.value.query.ongoing) return
       if (
         typeof section === 'string' &&
         ['courses', 'archive', 'files', 'tasks', 'settings'].includes(section)
       )
-        return router.replace('/' + section)
+        return router.replace('/' + section + (section === 'tasks' && ongoing ? '?ongoing=1' : ''))
     }
     window.addEventListener('message', (event) => {
       if (event.source === parent && /^https:\/\/([\w-]+\.)*yuketang\.cn$/.test(event.origin))
-        navigate(event.data?.section)
+        navigate(event.data?.section, event.data?.ongoing === true, event.data?.resume === true)
     })
-    await navigate(new URLSearchParams(location.search).get('drawer') || 'courses')
+    const params = new URLSearchParams(location.search)
+    await navigate(params.get('drawer') || 'courses', params.get('ongoing') === '1')
     window.addEventListener('keydown', (e) => {
       if (e.key === 'Escape' && !e.defaultPrevented && !document.querySelector('[role=dialog]'))
         void sendMessage('drawer', { close: true })

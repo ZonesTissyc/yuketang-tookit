@@ -58,6 +58,13 @@ export interface ExportTask {
   pendingUrl?: string
 }
 export const active: Phase[] = ['waiting', 'reading', 'images', 'creating', 'saving']
+export function matchesSource(task: ExportTask, source: Source, course?: string) {
+  return (
+    task.source.origin === source.origin &&
+    task.source.account === source.account &&
+    (!course || task.file.lesson.course.id === course)
+  )
+}
 export const recordKey = (source: Source, file: Presentation) =>
   [source.origin, source.account, file.lesson.course.id, file.id].join('|')
 export function day(time: number) {
@@ -78,6 +85,13 @@ export function segment(text: string, max = 74) {
   return /^(con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$)/i.test(clean) ? '_' + clean : clean
 }
 export const downloadRoot = '雨课堂(yuketang-tookit)/课件导出'
+export const defaultLocation = '浏览器下载目录 / ' + downloadRoot.replaceAll('/', ' / ')
+export function courseLocation(files: Presentation[]) {
+  const folders = new Set(files.map((file) => segment(file.lesson.course.folder)))
+  return (
+    downloadRoot.replaceAll('/', ' / ') + ' / ' + (folders.size === 1 ? [...folders][0] : '各课程文件夹')
+  )
+}
 export function pathFor(file: Presentation, title: string) {
   const { lesson, index, count } = file
   const label = [
