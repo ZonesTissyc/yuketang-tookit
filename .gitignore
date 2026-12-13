@@ -1,1 +1,8 @@
 /store-submission/
+node_modules/
+.output/
+.wxt/
+coverage/
+test-results/
+playwright-report/
+.local/
