@@ -37,16 +37,20 @@ const failed = computed(() => s.tasks.filter((t) => t.phase === 'failed'))
 const paused = computed(() => s.tasks.filter((t) => t.phase === 'paused'))
 const processing = computed(() => s.tasks.filter((t) => active.includes(t.phase)))
 const completed = computed(() => s.tasks.filter((t) => t.phase === 'done').length)
-async function action(t: ExportTask, action: 'show' | 'cancel' | 'retry' | 'resume') {
+async function action(t: ExportTask | ExportTask[], action: 'show' | 'cancel' | 'retry' | 'resume') {
   try {
-    await sendMessage('control', { id: t.id, action, source: s.connection?.source })
+    await sendMessage('control', {
+      ids: (Array.isArray(t) ? t : [t]).map((item) => item.id),
+      action,
+      source: s.connection?.source,
+    })
     await s.refreshTasks(false)
   } catch (e) {
     s.notice = message(e)
   }
 }
 async function batch(items: ExportTask[], name: 'cancel' | 'retry' | 'resume') {
-  for (const t of [...items].reverse()) await action(t, name)
+  await action(items, name)
 }
 async function reconnect() {
   await s.load()

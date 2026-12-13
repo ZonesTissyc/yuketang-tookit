@@ -1,9 +1,12 @@
-import { onMessage } from '../messaging'
+import { onMessage, sendMessage, type Display } from '../messaging'
 import { connect } from '../integrations/client'
 import { courses, scan } from '../integrations/api'
 import { hint, site } from '../integrations/location'
 import type { Section, Presentation, Source } from '../shared/model'
 
+function display(tabId: number, data: Display) {
+  return sendMessage('display', data, { tabId, frameId: 0 })
+}
 async function open(tab: chrome.tabs.Tab | undefined, section?: Section) {
   const base = chrome.runtime.getURL('workspace.html')
   const source = site(tab?.url) ? tab : undefined
@@ -24,7 +27,17 @@ async function open(tab: chrome.tabs.Tab | undefined, section?: Section) {
   await chrome.windows.update(existing.windowId, { focused: true })
 }
 export function navigation(submit: (source: Source, file: Presentation) => Promise<number>) {
-  chrome.action.onClicked.addListener((tab) => void open(tab))
+  chrome.action.onClicked.addListener((tab) => {
+    if (tab.id && site(tab.url))
+      void display(tab.id, { resume: true, section: hint(tab.url!).course ? 'files' : 'courses' }).catch(
+        () => open(tab),
+      )
+    else void open(tab)
+  })
+  onMessage('ownTab', async ({ sender }) => sender.tab?.id ?? 0)
+  onMessage('drawer', async ({ sender, data }) => {
+    if (sender.tab?.id) await display(sender.tab.id, data)
+  })
   onMessage('openPanel', ({ data, sender }) => open(sender.tab, data.section))
   onMessage('connect', ({ data }) => connect(data.tabId))
   onMessage('courses', ({ data }) => courses(data.source, data.archive))
@@ -43,7 +56,7 @@ export function navigation(submit: (source: Source, file: Presentation) => Promi
           return (await submit(source, files[0]!)) ? '已加入下载' : '正在下载'
       }
     }
-    await open(tab, 'files')
+    await display(tab.id, { section: 'files' })
     return '请选择课件'
   })
 }

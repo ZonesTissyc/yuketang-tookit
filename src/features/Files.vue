@@ -5,20 +5,25 @@ import { useRouter } from 'vue-router'
 import { useStore } from './store'
 import { selectionInfo, toggleRange } from './selection'
 import { day, type Presentation } from '../shared/model'
+import { sendMessage } from '../messaging'
 import Search from '../components/Search.vue'
 const s = useStore(),
   router = useRouter()
+const freshOnly = ref(false)
 const query = ref(''),
   from = ref(''),
   to = ref(''),
   folded = ref<string[]>([])
 const groups = computed(() =>
   s.courses
+    .filter((c) => !s.drawer || s.scope.includes(c.id))
     .map((course) => {
       const id = course.id
       const test = (t: string) => t.toLowerCase().includes(query.value.trim().toLowerCase())
-      const match = test(course.name)
+      const match = !s.drawer && test(course.name)
       const files = s.files[id]?.filter((f) => {
+        if (freshOnly.value && ['present', 'unknown'].includes(s.records.get(s.key(f)) ?? ''))
+          return false
         const date = day(f.lesson.time)
         return (
           (match || test(f.lesson.title)) &&
@@ -27,7 +32,7 @@ const groups = computed(() =>
       })
       return { course, id, files, match }
     })
-    .filter((g) => g.match || g.files?.length)
+    .filter((g) => (s.drawer && !query.value) || g.match || g.files?.length)
     .sort(
       (a, b) =>
         Number(Boolean(b.files || s.loading === b.id || s.errors[b.id])) -
@@ -56,7 +61,10 @@ function record(f: Presentation) {
         : ''
 }
 async function submit(fresh: boolean) {
-  if (await s.submit(fresh)) await router.push('/tasks')
+  if (await s.submit(fresh)) {
+    if (s.drawer) await sendMessage('drawer', { close: true, auto: true })
+    else await router.push('/tasks')
+  }
 }
 function stopScan() {
   s.scanId++
@@ -68,16 +76,21 @@ function scanAll() {
 }
 </script>
 <template>
+  <div v-if="s.drawer && !s.direct" class="tools">
+    <button class="plain" @click="router.push('/courses')">‹ 重新选课</button>
+    <span class="muted">已选 {{ s.scope.length }} 门课程</span>
+  </div>
   <div class="tools">
-    <Search v-model="query" label="搜索课程或已加载课件" />
+    <Search v-model="query" :label="s.drawer ? '搜索课件' : '搜索课程或已加载课件'" />
     <input aria-label="开始日期" type="date" v-model="from" /><span class="muted">至</span
     ><input aria-label="结束日期" type="date" v-model="to" />
     <button v-if="from || to" class="plain" @click="from = to = ''">清除日期</button>
     <button class="push" v-if="s.loading" @click="stopScan">停止读取</button>
-    <button class="push" v-else :disabled="!groups.length" @click="scanAll">
+    <button class="push" v-else-if="!s.drawer" :disabled="!groups.length" @click="scanAll">
       读取全部 {{ groups.length }} 门
     </button>
   </div>
+  <label v-if="s.drawer" class="fresh"><input type="checkbox" v-model="freshOnly" />仅显示未下载</label>
   <div v-if="from && to && from > to" class="notice">开始日期不能晚于结束日期</div>
   <div class="line head">
     <input
@@ -131,8 +144,10 @@ function scanAll() {
     <strong>已选 {{ s.selected.length }} 份</strong
     ><span class="muted" v-if="info.hidden">{{ info.hidden }} 份不在当前结果</span
     ><button class="plain" @click="s.selected = []">清空</button>
-    <button class="push" :disabled="s.busy" @click="submit(true)">仅下载未下载项</button>
-    <button class="primary" :disabled="s.busy" @click="submit(false)">
+    <button v-if="!s.drawer" class="push" :disabled="s.busy" @click="submit(true)">
+      仅下载未下载项
+    </button>
+    <button class="primary push" :disabled="s.busy" @click="submit(false)">
       <Download />下载 {{ s.picked.length }} 份 PDF
     </button>
   </footer>

@@ -6,7 +6,7 @@
 | scripting | 在来源页的隔离环境中调用同域接口 |
 | downloads | 保存 PDF、核对记录、取消下载及显示所在文件夹 |
 | downloads.open | 用户点击“打开”后打开已下载文件 |
-| storage | 网页增强偏好及任务变更通知 |
+| storage | 侧栏宽度、网页增强偏好及任务变更通知 |
 | offscreen | 后台生成 PDF，管理临时 Blob |
 | alarms | 在有任务时唤醒后台核对队列 |
 

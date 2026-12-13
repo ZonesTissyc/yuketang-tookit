@@ -9,7 +9,18 @@ export interface Connection {
   hint: LocationHint
 }
 export type Change = { source: Source; ids: string[]; archive: boolean }
+export type Notice = { text: string; tone: 'success' | 'warning' | 'error' }
+export type Display =
+  | { section: Section; resume?: boolean }
+  | { notice: Notice }
+  | { progress: string }
+  | { close: true; auto?: boolean }
+  | { pin: boolean }
 interface Protocol {
+  display(input: Display): Promise<void>
+  drawer(input: Display): Promise<void>
+  workspaceNotice(input: { tabId: number; notice: Notice }): Promise<void>
+  ownTab(input: Record<string, never>): Promise<number>
   connect(input: { tabId?: number }): Promise<Connection>
   openPanel(input: { section: Section }): Promise<void>
   quick(input: Record<string, never>): Promise<string>
@@ -20,7 +31,7 @@ interface Protocol {
   tasks(input: { verify: boolean }): Promise<ExportTask[]>
   control(input: {
     action: 'retry' | 'cancel' | 'resume' | 'show'
-    id: string
+    ids: string[]
     source?: Source
   }): Promise<void>
 }

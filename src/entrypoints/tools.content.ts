@@ -1,3 +1,4 @@
+import { installDrawer } from '../components/drawer'
 import { hint } from '../integrations/location'
 import { sendMessage } from '../messaging'
 import type { Section } from '../shared/model'
@@ -14,6 +15,7 @@ export default defineContentScript({
         window.location.ancestorOrigins[0] !== location.origin)
     )
       return
+    const resetDrawer = child ? undefined : installDrawer(ctx)
     let enabled = (await chrome.storage.local.get('enhance')).enhance !== false
     let current: Element | undefined,
       remove: (() => void) | undefined,
@@ -28,6 +30,7 @@ export default defineContentScript({
     }
     async function update() {
       if (!ctx.isValid) return
+      resetDrawer?.()
       const path = location.pathname
       const report = hint(location.href)
       const home =
@@ -36,13 +39,18 @@ export default defineContentScript({
       const selector = child
         ? '.right-btn-wrapper .print-btn'
         : home
-          ? '.el-tabs__header'
+          ? '.index_search_container'
           : report.lesson
             ? '.lesson-header-left'
             : report.course
-              ? '.mainTab__header-inner'
+              ? '.log .radioTab > .el-radio-group'
               : ''
-      const anchor = enabled && selector ? document.querySelector(selector) : null
+      const anchor =
+        enabled && selector
+          ? Array.from(document.querySelectorAll<HTMLElement>(selector)).find(
+              (e) => e.getClientRects().length,
+            )
+          : null
       if (!anchor || !anchor.getClientRects().length) {
         reset()
         return
@@ -55,36 +63,62 @@ export default defineContentScript({
       const ui = await createShadowRootUi(ctx, {
         name: 'ykt-course-actions',
         position: 'inline',
+        inheritStyles: true,
         anchor,
-        append: child ? 'before' : home ? 'after' : 'last',
+        append: child ? 'before' : report.lesson ? 'last' : 'after',
         onMount(container) {
           const style = document.createElement('style')
-          style.textContent = `:host{display:inline-flex;vertical-align:middle;flex:none;position:relative;z-index:2}
-     div{display:flex;gap:8px;align-items:center;padding:0 10px}
-     button{background:#fff;color:#2368b5;border:1px solid #bacfe6;font:14px/28px "Microsoft YaHei UI",sans-serif;white-space:nowrap;cursor:pointer;border-radius:4px;padding:0 10px}
-     button:hover{background:#f0f6fd}button:disabled{opacity:.65;cursor:wait}`
+          style.textContent = `:host{all:initial;display:inline-flex;vertical-align:top;flex:none;position:relative;z-index:2;margin:0 12px;align-self:center;margin-right:auto}
+ body{margin:0} div{display:flex;gap:10px;align-items:center}
+ button{position:relative;display:flex;align-items:center;gap:6px;height:32px;box-sizing:border-box;background:#e7efff;color:#2059d6;border:1px solid #b5cbff;font:14px/1 "Microsoft YaHei UI",sans-serif;white-space:nowrap;cursor:pointer;border-radius:5px;padding:0 13px}
+ button:hover{background:#d6e5ff;border-color:#719cff}
+ button:first-of-type{background:#2865ed;color:white;border-color:#2865ed}
+ button:first-of-type:hover{background:#174fd0}
+ button:disabled{opacity:.65;cursor:wait}
+ small{font-size:12px}small:empty{display:none}small::after{content:"";position:absolute;bottom:0;left:0;height:3px;width:var(--completed);background:#a9dcff}
+ svg{height:16px;width:16px}
+ @media(max-width:900px){button{padding-inline:7px}div{gap:5px}svg{display:none}}`
           container.append(style)
           const add = (label: string, section?: Section) => {
             const button = document.createElement('button')
             button.type = 'button'
-            button.textContent = label
+            const text = document.createElement('span')
+            text.textContent = label
+            const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg')
+            svg.setAttribute('viewBox', '0 0 24 24')
+            svg.setAttribute('aria-hidden', 'true')
+            const icon = document.createElementNS(svg.namespaceURI, 'path')
+            icon.setAttribute(
+              'd',
+              section === 'archive'
+                ? 'M3 4h18v4H3z M5 8v12h14V8 M10 12h4'
+                : label === '雨课堂工具助手'
+                  ? 'M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 17h7 M17.5 14v7'
+                  : 'M12 3v12 M7 10l5 5 5-5 M4 15v5h16v-5',
+            )
+            icon.setAttribute('fill', 'none')
+            icon.setAttribute('stroke', 'currentColor')
+            icon.setAttribute('stroke-width', '2')
+            icon.setAttribute('stroke-linejoin', 'round')
+            svg.append(icon)
+            button.append(svg, text, document.createElement('small'))
             button.onclick = async (event) => {
               if (!event.isTrusted) return
               event.stopPropagation()
               button.disabled = true
               try {
-                if (section) await sendMessage('openPanel', { section })
+                if (section) await sendMessage('drawer', { section, resume: label === '雨课堂工具助手' })
                 else {
-                  button.textContent = '正在读取…'
-                  button.textContent = await sendMessage('quick', {})
+                  text.textContent = '正在读取…'
+                  text.textContent = await sendMessage('quick', {})
                 }
               } catch (e) {
-                button.textContent = '操作失败，重试'
+                text.textContent = '操作失败，重试'
                 button.title = e instanceof Error ? e.message : '请检查登录状态'
               } finally {
                 button.disabled = false
                 ctx.setTimeout(() => {
-                  if (!button.disabled) button.textContent = label
+                  if (!button.disabled) text.textContent = label
                 }, 4000)
               }
             }
@@ -92,14 +126,28 @@ export default defineContentScript({
           }
           if (child) add('保存 PDF')
           else if (home) {
-            add('批量管理', 'courses')
+            add('雨课堂工具助手', 'courses')
+            add('批量导出课件', 'courses')
             add('课程归档', 'archive')
           } else add(report.lesson ? '导出本次课件' : '导出课件', 'files')
         },
       })
       if (revision !== generation || !anchor.isConnected || !ctx.isValid) return
+      const display = anchor.style.display,
+        align = anchor.style.verticalAlign
+      if (home) {
+        anchor.style.display = 'inline-flex'
+        anchor.style.verticalAlign = 'top'
+        ui.shadowHost.style.marginBottom = getComputedStyle(anchor).marginBottom
+      }
       ui.mount()
-      remove = () => ui.remove()
+      remove = () => {
+        ui.remove()
+        if (home) {
+          anchor.style.display = display
+          anchor.style.verticalAlign = align
+        }
+      }
     }
     function schedule() {
       if (timer) return

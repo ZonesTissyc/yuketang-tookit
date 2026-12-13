@@ -143,7 +143,7 @@ test('真实扩展的双入口、选择范围、归档与文件下载', async ({
       if (p === '/v2/web/index')
         return r.fulfill({
           contentType: 'text/html; charset=utf-8',
-          body: '<html lang="zh"><body><div class="el-tabs__header"><span class="el-tabs__item is-active">我听的课</span></div></body></html>',
+          body: '<html lang="zh"><style>body{font:14px "Microsoft Yahei";margin:0;background:#f1f4ff;color:#15254b}.el-tabs__header{background:white;padding:16px 32px;font-weight:bold}main{padding:24px 32px}.index_search_container{display:flex;width:272px;height:32px;background:white;border:1px solid #cddcff;align-items:center;border-radius:6px;margin-bottom:16px}input{border:0;margin-left:10px}</style><body><div class="el-tabs__header"><span class="el-tabs__item is-active">我听的课</span></div><main><div class="index_search_container"><input placeholder="搜索课程"></div></main></body></html>',
         })
       if (p.startsWith('/m/v2/lesson'))
         return r.fulfill({
@@ -207,10 +207,83 @@ test('真实扩展的双入口、选择范围、归档与文件下载', async ({
       return r.abort()
     })
     await site.goto(base + '/v2/web/index')
-    const manage = site.getByText('批量管理')
+    const manage = site.getByRole('button', { name: '批量导出课件' })
     await expect(manage).toHaveCount(1)
-    const viewPromise = ctx.waitForEvent('page')
+    const drawer = site.frameLocator('ykt-assistant iframe')
+    const assistant = site.locator('ykt-assistant')
+    const waitForDrawer = async () => {
+      await expect(assistant).toBeVisible()
+      await assistant.evaluate(async (host) => {
+        await Promise.all(host.getAnimations().map((animation) => animation.finished))
+      })
+    }
+    await expect(site.locator('ykt-course-actions button')).toHaveText([
+      '雨课堂工具助手',
+      '批量导出课件',
+      '课程归档',
+    ])
+    const search = await site.locator('.index_search_container').boundingBox()
+    const actionBox = await manage.boundingBox()
+    expect(Math.abs(search!.y - actionBox!.y)).toBeLessThan(3)
+    expect(actionBox!.x).toBeGreaterThan(search!.x + search!.width)
     await manage.click()
+    await waitForDrawer()
+    await expect(drawer.locator('tbody tr').first()).toBeVisible()
+    expect(ctx.pages()).toHaveLength(1)
+    if (!live) {
+      await drawer.locator('tbody input').first().check()
+      await drawer.getByRole('searchbox').fill('高等')
+      await drawer.getByTitle('关闭侧栏').click()
+      await expect(assistant).toBeHidden()
+      await site.getByText('雨课堂工具助手').click()
+      await waitForDrawer()
+      await expect(drawer.getByRole('searchbox')).toHaveValue('高等')
+      await drawer.getByRole('searchbox').clear()
+      await drawer.locator('tbody input').nth(1).check()
+      await drawer.getByText('选择课件').click()
+      await expect(drawer.locator('.folder')).toHaveCount(2)
+      await expect(drawer.locator('.file')).toHaveCount(4)
+      await drawer.getByLabel('选择当前课件').check()
+      if (process.env.YKT_SCREENSHOTS)
+        await site.screenshot({ path: path.resolve(process.env.YKT_SCREENSHOTS, 'drawer.png') })
+      await drawer.getByRole('searchbox').press('Escape')
+      await expect(assistant).toBeHidden()
+      await site.getByText('雨课堂工具助手').click()
+      await waitForDrawer()
+      await expect(drawer.getByText('已选 4 份')).toBeVisible()
+      await drawer.getByTitle('固定侧栏', { exact: true }).click()
+      await site.mouse.click(5, 5)
+      await expect(assistant).toBeVisible()
+      await drawer.getByTitle('取消固定').click()
+      await site.mouse.click(5, 5)
+      await expect(assistant).toBeHidden()
+      await site.getByText('课程归档').click()
+      await expect(drawer.getByText('在读课程')).toBeVisible()
+      await manage.click()
+      await expect(drawer.locator('tbody tr')).toHaveCount(names.length)
+    }
+    if (!live) {
+      await drawer.getByTitle('关闭侧栏').click()
+      await site.getByText('课程归档').click()
+      await expect(drawer.locator('tbody input:checked')).toHaveCount(0)
+      await drawer.locator('tbody input').first().check()
+      await drawer.getByText('归档', { exact: true }).click()
+      await drawer.getByText('确认归档', { exact: true }).click()
+      const result = site.locator('ykt-notification button')
+      await expect(result).toContainText('归档成功 1 门')
+      await result.click()
+      await drawer.getByText('已归档', { exact: true }).click()
+      await drawer.getByRole('button', { name: '恢复', exact: true }).click()
+      await drawer.getByText('确认恢复', { exact: true }).click()
+      await expect(result).toContainText('恢复成功 1 门')
+      await expect(result).toHaveCount(0, { timeout: 3500 })
+      expect(archived.size).toBe(0)
+      await manage.click()
+      await site.getByRole('separator').press('ArrowLeft')
+      await expect(assistant).toHaveCSS('width', '464px')
+    }
+    const viewPromise = ctx.waitForEvent('page')
+    await drawer.getByTitle('在新标签页打开').click()
     const page = await viewPromise
     page.on('console', (m) => {
       if (m.type() === 'error') console.log(m.text().slice(0, 180))
@@ -227,7 +300,8 @@ test('真实扩展的双入口、选择范围、归档与文件下载', async ({
     await snap('courses')
     if (!live) {
       await site.getByText('课程归档').click()
-      await expect(page.getByRole('heading', { name: '课程归档' })).toBeVisible()
+      await expect(drawer.getByText('在读课程')).toBeVisible()
+      await drawer.getByTitle('关闭侧栏').click()
       expect(ctx.pages().length).toBe(2)
       await page.getByRole('link', { name: '我的课程' }).click()
     }
@@ -273,10 +347,12 @@ test('真实扩展的双入口、选择范围、归档与文件下载', async ({
     await snap('archive-confirm')
     await page.getByRole('button', { name: '确认归档' }).click()
     await expect(rows).toHaveCount(names.length - 1)
+    await page.locator('ykt-notification button').click()
     await page.getByRole('link', { name: '课程归档' }).click()
     await page.getByRole('button', { name: '恢复', exact: true }).click()
     await page.getByRole('button', { name: '确认恢复' }).click()
     await expect(page.getByText('还没有已归档课程')).toBeVisible()
+    await page.locator('ykt-notification button').click()
     expect(archived.size).toBe(0)
     await page.getByRole('link', { name: '我的课程' }).click()
     await checks.first().check()
@@ -299,6 +375,10 @@ test('真实扩展的双入口、选择范围、归档与文件下载', async ({
     await page.getByText('下载 3 份 PDF').click()
 
     const completed = page.getByRole('button', { name: '打开', exact: true })
+    await expect(page.locator('ykt-notification button')).toContainText('已下载 3 份', {
+      timeout: 15000,
+    })
+    await page.locator('ykt-notification button').click()
     await expect(completed).toHaveCount(3, { timeout: 15000 })
     await snap('tasks')
     const results = await page.evaluate(() => chrome.downloads.search({ state: 'complete' }))
@@ -316,28 +396,83 @@ test('真实扩展的双入口、选择范围、归档与文件下载', async ({
     invalid = true
     await page.getByText('仅下载未下载项').click()
     await expect(page.getByText(/第 [12] 页下载失败/)).toBeVisible()
+    await expect(page.locator('ykt-notification button')).toContainText('失败 1 份，跳过 3 份')
+    await page.locator('ykt-notification button').click()
     invalid = false
     await page.getByText('重试', { exact: true }).click()
     await expect(completed).toHaveCount(4)
+    await expect(page.locator('ykt-notification button')).toContainText('已下载 1 份')
+    await site.bringToFront()
     await site.evaluate(() => {
       history.pushState({}, '', '/v2/web/studentLog/1')
-      document.body.innerHTML = '<div class="mainTab__header-inner">学习日志</div>'
+      document.body.innerHTML =
+        '<div class="mainTab__header-inner">学习日志</div><div class="log"><div class="radioTab" style="display:flex;align-items:center;justify-content:space-between;margin:30px"><div class="el-radio-group">全部日志　课堂　线上学习　试卷　公告</div><div>日志丢失？</div></div></div>'
     })
     await expect(site.getByText('导出课件')).toHaveCount(1)
+    await site.getByText('导出课件').click()
+    await waitForDrawer()
+    await expect(drawer.getByRole('heading')).toBeVisible()
+    await expect(assistant).toHaveCSS('width', '464px')
+    await expect(drawer.locator('.folder')).toHaveCount(1)
+    await expect(drawer.locator('.folder')).toContainText(names[0]!)
+    await expect(drawer.locator('.file')).toHaveCount(2)
+    await expect(drawer.locator('input:checked')).toHaveCount(0)
+    await expect(drawer.getByText('重新选课')).toHaveCount(0)
+    await expect(drawer.locator('.file .status').first()).toHaveText('已下载')
+    await drawer.locator('label.fresh').click()
+    await expect(drawer.locator('.file')).toHaveCount(0)
+    await drawer.locator('label.fresh').click()
+    await drawer.getByLabel('选择当前课件').check()
+    await expect(drawer.getByText('下载 2 份 PDF')).toBeVisible()
+    if (process.env.YKT_SCREENSHOTS)
+      await site.screenshot({ path: path.resolve(process.env.YKT_SCREENSHOTS, 'single.png') })
+    await site.evaluate(() => {
+      const added: string[] = []
+      new MutationObserver((records) => {
+        for (const r of records)
+          for (const n of r.addedNodes)
+            if (n instanceof HTMLElement && n.matches('ykt-notification'))
+              added.push(n.shadowRoot!.textContent!)
+      }).observe(document.body, { childList: true })
+      Object.assign(window, { added })
+    })
+    await drawer.getByText('下载 2 份 PDF').click()
+    await expect(assistant).toBeHidden()
+    const toast = site.locator('ykt-notification button')
+    await expect(toast).toContainText('已下载 2 份')
+    if (process.env.YKT_SCREENSHOTS)
+      await site.screenshot({ path: path.resolve(process.env.YKT_SCREENSHOTS, 'notice.png') })
+    expect(await site.evaluate(() => Reflect.get(window, 'added').length)).toBe(1)
+    await toast.click()
+    await expect(toast).toHaveCount(0)
+    await expect(completed).toHaveCount(6)
+    await site.evaluate(() => history.pushState({}, '', '/v2/web/studentLog/2'))
+    await expect(assistant).toBeHidden()
+    await site.getByText('导出课件').click()
+    await expect(drawer.locator('.folder')).toHaveCount(1)
+    await expect(drawer.locator('.folder')).toContainText(names[1]!)
+    await expect(drawer.locator('input:checked')).toHaveCount(0)
     await site.goto(base + '/v2/web/student-lesson-report/1/10/2')
     const button = site.frameLocator('iframe').getByRole('button', { name: '保存 PDF' })
     await expect(button).toBeVisible()
-    delay = 900
+    delay = 6000
     await button.click()
+    await page.bringToFront()
+    await expect(page.locator('article .status').filter({ hasText: '获取图片' })).toBeVisible()
     await page.getByText('取消', { exact: true }).first().click()
     await expect(page.locator('article .status').filter({ hasText: '已取消' })).toBeVisible()
+    await expect(site.locator('ykt-notification button')).toContainText('已取消 1 份')
+    expect(
+      await page.evaluate(async () => (await chrome.downloads.search({ state: 'complete' })).length),
+    ).toBe(6)
+    delay = 900
     await page.close()
     await site.reload()
     await button.click()
     await expect(site.frameLocator('iframe').getByText('已加入下载')).toBeVisible()
     const reopened = await ctx.newPage()
     await reopened.goto(origin + '/workspace.html#/tasks')
-    await expect(reopened.getByRole('button', { name: '打开', exact: true })).toHaveCount(5)
+    await expect(reopened.getByRole('button', { name: '打开', exact: true })).toHaveCount(7)
     expect(urls.some((url) => url.includes('/web/print'))).toBe(false)
     await reopened.getByRole('link', { name: '设置' }).click()
     await reopened.getByRole('switch').click()
@@ -352,7 +487,7 @@ test('真实扩展的双入口、选择范围、归档与文件下载', async ({
     const replacement = await ctx.newPage()
     await replacement.goto(base + '/v2/web/index')
     await reopened.getByText('重新连接并恢复').click()
-    await expect(reopened.getByRole('button', { name: '打开', exact: true })).toHaveCount(6)
+    await expect(reopened.getByRole('button', { name: '打开', exact: true })).toHaveCount(8)
     expect(errors).toEqual([])
     // 在合成过程中停止后台，验证新实例能从 IndexedDB 接续未完成项。
     delay = 1800
@@ -362,11 +497,11 @@ test('真实扩展的双入口、选择范围、归档与文件下载', async ({
     await session.send('ServiceWorker.enable')
     await session.send('ServiceWorker.stopAllWorkers')
     await reopened.reload()
-    await expect(reopened.getByRole('button', { name: '打开', exact: true })).toHaveCount(7, {
+    await expect(reopened.getByRole('button', { name: '打开', exact: true })).toHaveCount(9, {
       timeout: 15000,
     })
     expect((await reopened.evaluate(() => chrome.downloads.search({ state: 'complete' }))).length).toBe(
-      7,
+      9,
     )
   } finally {
     await ctx.close()

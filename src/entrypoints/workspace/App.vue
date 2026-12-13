@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import DrawerHeader from '../../features/DrawerHeader.vue'
 import Tasks from '../../features/Tasks.vue'
 import Settings from '../../features/Settings.vue'
 import { ref, computed, watch, onMounted, onUnmounted } from 'vue'
@@ -22,6 +23,7 @@ import { sendMessage } from '../../messaging'
 import ArchiveDialog from '../../features/ArchiveDialog.vue'
 import { message } from '../../features/store'
 const dialog = ref<InstanceType<typeof ArchiveDialog>>()
+const archived = ref(false)
 const archiveState = ref('')
 const route = useRoute(),
   s = useStore()
@@ -39,22 +41,28 @@ const origin = computed(() => s.connection?.source.origin)
 async function reload(tabId?: number) {
   await s.load(tabId)
   const { course, lesson } = s.connection?.hint ?? {}
-  if (route.path === '/files' && course) await s.scan([course], lesson)
+  if (s.drawer) {
+    s.direct = !!course
+    s.scope = course ? [course] : s.scope.filter((id) => s.courses.some((c) => c.id === id))
+    if (course && !s.courses.some((c) => c.id === course)) s.error = '当前课程不在可访问的课程列表中'
+    if (s.scope.length) await s.scan(s.scope, lesson)
+  } else if (route.path === '/files' && course) await s.scan([course], lesson)
 }
 watch(
   () => route.fullPath,
   () => {
     if (!section.value) return
     s.notice = ''
+    if (s.drawer && route.path === '/archive') archived.value = false
     const id = Number(route.query.from)
     if (id || (!s.ready && !s.busy)) void reload(id || undefined)
   },
   { immediate: true },
 )
 watch(
-  () => [route.path, s.connection, s.busy],
+  () => [route.path, s.connection, s.busy, archived.value],
   async (_, __, onCleanup) => {
-    if (route.path !== '/archive' || !s.connection || s.busy) return
+    if ((s.drawer && !archived.value) || route.path !== '/archive' || !s.connection || s.busy) return
     let alive = true
     onCleanup(() => {
       alive = false
@@ -91,8 +99,8 @@ onUnmounted(() => {
 })
 </script>
 <template>
-  <div class="layout" :class="{ collapsed }">
-    <aside>
+  <div class="layout" :class="{ collapsed, drawer: s.drawer }">
+    <aside v-if="!s.drawer">
       <div class="brand"><img src="/icons/icon-32.png" alt="" /><strong>雨课堂工具助手</strong></div>
       <nav aria-label="主导航">
         <RouterLink v-for="n in sections" :key="n.path" :to="n.path" :title="n.name" :aria-label="n.name"
@@ -112,7 +120,8 @@ onUnmounted(() => {
       >
     </aside>
     <main>
-      <header>
+      <DrawerHeader v-if="s.drawer" @refresh="route.path === '/tasks' ? s.refreshTasks() : reload()" />
+      <header v-else>
         <button class="icon menu" aria-label="切换导航" @click="collapsed = !collapsed">
           <PanelLeft />
         </button>
@@ -133,6 +142,10 @@ onUnmounted(() => {
         }}<button class="plain push" aria-label="关闭提示" @click="s.notice = ''"><X /></button>
       </div>
       <template v-if="['/courses', '/archive', '/files'].includes(route.path)">
+        <div v-if="s.drawer && route.path === '/archive'" class="tools">
+          <button :class="{ primary: !archived }" @click="archived = false">在读课程</button>
+          <button :class="{ primary: archived }" @click="archived = true">已归档</button>
+        </div>
         <div class="empty" v-if="s.busy && !s.connection">正在读取课程…</div>
         <div class="empty" v-else-if="s.error || !s.connection">
           <BookOpen />
@@ -147,6 +160,11 @@ onUnmounted(() => {
           <button @click="reload()">重新连接</button>
         </div>
         <Courses v-else-if="route.path === '/courses'" @change="dialog?.show(true)" />
+        <Courses
+          v-else-if="s.drawer && route.path === '/archive' && !archived"
+          managing
+          @change="dialog?.show(true)"
+        />
         <div class="empty" v-else-if="route.path === '/archive' && archiveState">{{ archiveState }}</div>
         <Courses v-else-if="route.path === '/archive'" archive @change="dialog?.show(false)" />
 

@@ -5,12 +5,12 @@
     'PingFang SC',
     system-ui,
     sans-serif;
-  color: #222326;
-  --line: #e4e5e7;
-  --secondary: #64676e;
-  --wash: #f7f7f8;
-  --ink: #242528;
-  --focus: #525760;
+  color: #182847;
+  --line: #dee6f4;
+  --secondary: #5b6c89;
+  --wash: #f3f6ff;
+  --ink: #2865ed;
+  --focus: #2865ed;
   --paper: #fff;
   background: white;
   font-synthesis: none;
@@ -84,7 +84,7 @@ button:hover:not(:disabled),
 .button:hover,
 nav a:hover,
 .source:hover {
-  background: #eeeff1;
+  background: #eaf1ff;
 }
 button:disabled {
   opacity: 0.55;
@@ -97,7 +97,7 @@ button.primary {
   padding-inline: 15px;
 }
 button.primary:hover:not(:disabled) {
-  background: #414348;
+  background: #164fcf;
 }
 button.plain,
 .icon {
@@ -179,8 +179,8 @@ nav a,
   font-weight: 500;
 }
 nav .router-link-active {
-  background: #e6e7e9;
-  color: #18191b;
+  background: #e1ebff;
+  color: #174fce;
   font-weight: 600;
 }
 nav a:nth-child(4) {
@@ -299,11 +299,11 @@ td {
 }
 tbody tr:hover,
 .file:hover {
-  background: #f8f9fa;
+  background: #f4f8ff;
 }
 .chosen,
 .chosen:hover {
-  background: #f0f1f3;
+  background: #e9f1ff;
 }
 .check {
   width: 42px;
@@ -323,7 +323,7 @@ tbody tr:hover,
 .rowname > svg,
 .file > svg,
 .task > svg {
-  color: #737880;
+  color: #5274ac;
 }
 .compact {
   display: none;
@@ -564,5 +564,115 @@ footer {
   }
   .dialog {
     padding: 16px;
+  }
+}
+
+.layout.drawer {
+  display: block;
+}
+.drawer main {
+  padding: 0 18px;
+}
+.drawer header {
+  gap: 4px;
+  height: 58px;
+  color: #465c83;
+}
+.drawer h1 {
+  font-size: 16px;
+  color: #162954;
+}
+.drawer .logo {
+  color: var(--ink);
+  height: 21px;
+  width: 21px;
+  margin-right: 5px;
+}
+.drawer nav {
+  flex: none;
+  flex-direction: row;
+  align-items: center;
+  gap: 18px;
+  border-bottom: 1px solid var(--line);
+  margin-bottom: 16px;
+}
+.drawer nav a {
+  margin: 0;
+  padding: 0 2px;
+  border-radius: 0;
+  border-bottom: 3px solid transparent;
+  height: 40px;
+  color: #455e87;
+}
+.drawer nav a:last-child {
+  margin-left: auto;
+  padding: 0 7px;
+}
+.drawer nav .router-link-active {
+  border-color: var(--ink);
+  color: #1c56d9;
+  background: none;
+}
+.drawer .tools {
+  margin-bottom: 10px;
+}
+.drawer .search {
+  width: 100%;
+}
+.drawer .fresh {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin: 2px 0 12px;
+  font-size: 13px;
+  cursor: pointer;
+}
+.drawer footer {
+  font-size: 14px;
+}
+.drawer .file {
+  padding-left: 6px;
+}
+.drawer .status:empty {
+  display: none;
+}
+.drawer .folder {
+  padding-inline: 4px;
+}
+.drawer .folder .title,
+.drawer .end button,
+.drawer [aria-pressed='true'] {
+  color: #215ad1;
+}
+.drawer .task {
+  padding: 12px 4px;
+}
+.drawer .task .title {
+  flex-basis: 60%;
+}
+.drawer .head {
+  padding-inline: 6px;
+}
+.drawer .scroll {
+  overscroll-behavior: contain;
+}
+.drawer input[type='date'] {
+  flex: 1;
+}
+.drawer .file .status {
+  min-width: 0;
+}
+.drawer .tools select {
+  max-width: 48%;
+}
+.drawer .scroll:focus-visible {
+  outline-offset: -2px;
+}
+@media (max-width: 380px) {
+  .drawer main {
+    padding-inline: 10px;
+  }
+  .drawer nav {
+    gap: 10px;
   }
 }

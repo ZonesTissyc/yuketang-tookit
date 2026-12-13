@@ -5,7 +5,7 @@ import { ArrowRight, BookOpen, Archive, RotateCcw } from 'lucide-vue-next'
 import Search from '../components/Search.vue'
 import { useStore } from './store'
 import { selectionInfo, toggleRange } from './selection'
-const props = defineProps<{ archive?: boolean }>()
+const props = defineProps<{ archive?: boolean; managing?: boolean }>()
 const emit = defineEmits<{ change: [] }>()
 const s = useStore(),
   router = useRouter()
@@ -18,9 +18,10 @@ const years = computed(() =>
   [...new Set(terms.value.map((t) => t.match(/^20\d\d/)?.[0]).filter(Boolean))].sort().reverse(),
 )
 const pick = computed({
-  get: () => (props.archive ? s.archivePick : s.coursePick),
+  get: () => (props.archive ? s.archivePick : props.managing ? s.toArchive : s.coursePick),
   set: (v: string[]) => {
     if (props.archive) s.archivePick = v
+    else if (props.managing) s.toArchive = v
     else s.coursePick = v
   },
 })
@@ -35,6 +36,12 @@ const rows = computed(() =>
 const ids = computed(() => rows.value.map((c) => c.id))
 const info = computed(() => selectionInfo(pick.value, ids.value))
 function browse(keys: string[]) {
+  if (s.drawer) {
+    s.scope = keys
+    s.selected = []
+    s.files = {}
+    s.errors = {}
+  }
   void router.push('/files')
   void s.scan(keys)
 }
@@ -75,7 +82,7 @@ function restore(id: string) {
           <th>课程名称</th>
           <th class="meta">教师</th>
           <th class="meta">学期</th>
-          <th class="end">操作</th>
+          <th v-if="!managing" class="end">操作</th>
         </tr>
       </thead>
       <tbody>
@@ -83,7 +90,11 @@ function restore(id: string) {
           <td><input type="checkbox" :aria-label="c.name" :value="c.id" v-model="pick" /></td>
           <td>
             <div class="rowname">
-              <BookOpen /><button v-if="!archive" class="plain title" @click="browse([c.id])">
+              <BookOpen /><button
+                v-if="!archive && !managing"
+                class="plain title"
+                @click="browse([c.id])"
+              >
                 {{ c.name }}</button
               ><span v-else>{{ c.name }}</span>
             </div>
@@ -91,7 +102,7 @@ function restore(id: string) {
           </td>
           <td class="meta">{{ c.teacher || '—' }}</td>
           <td class="meta">{{ c.term || '—' }}</td>
-          <td class="end">
+          <td v-if="!managing" class="end">
             <button v-if="!archive" class="plain" @click="browse([c.id])">查看课件<ArrowRight /></button
             ><button v-else class="plain" @click="restore(c.id)"><RotateCcw />恢复</button>
           </td>
@@ -106,7 +117,15 @@ function restore(id: string) {
     <strong>已选 {{ pick.length }} 门</strong
     ><span class="muted" v-if="info.hidden">{{ info.hidden }} 门不在当前结果</span>
     <button class="plain" @click="pick = []">清空</button>
-    <button class="push" @click="emit('change')"><Archive />{{ archive ? '恢复' : '归档' }}</button
-    ><button v-if="!archive" class="primary" @click="browse([...pick])">选择课件<ArrowRight /></button>
+    <button
+      v-if="!s.drawer || managing || archive"
+      class="push"
+      :class="{ primary: s.drawer }"
+      @click="emit('change')"
+    >
+      <Archive />{{ archive ? '恢复' : '归档' }}</button
+    ><button v-if="!archive && !managing" class="primary push" @click="browse([...pick])">
+      选择课件<ArrowRight />
+    </button>
   </footer>
 </template>

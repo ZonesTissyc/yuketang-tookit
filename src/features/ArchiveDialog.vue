@@ -21,7 +21,7 @@ function show(value: boolean) {
   if (working.value) return
   archive.value = value
   rows.value = (value ? s.courses : s.archived).filter((c) =>
-    (value ? s.coursePick : s.archivePick).includes(c.id),
+    (value ? (s.drawer ? s.toArchive : s.coursePick) : s.archivePick).includes(c.id),
   )
   if (rows.value.length) opened.value = true
 }
@@ -46,8 +46,9 @@ async function confirm() {
         .map((r) => (rows.value.find((c) => c.id === r.id)?.name ?? r.id) + ' · ' + r.error)
         .join('；')
     opened.value = false
-    s.notice = msg
-    s.coursePick = []
+    s.notice = failures.length ? msg : ''
+    if (!s.drawer) s.coursePick = []
+    s.toArchive = []
     s.archivePick = []
     try {
       const [courses, archived] = await Promise.all(
@@ -58,6 +59,7 @@ async function confirm() {
         s.connection?.source.origin === source.origin
       ) {
         s.courses = courses!
+        s.coursePick = s.coursePick.filter((id) => s.courses.some((c) => c.id === id))
         s.archived = archived!
         for (const row of rows.value) delete s.files[row.id]
         const keys = new Set(s.all.map(s.key))

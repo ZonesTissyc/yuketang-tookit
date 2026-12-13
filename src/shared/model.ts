@@ -44,6 +44,7 @@ export interface DownloadRecord {
 export interface ExportTask {
   id: string
   batch: string
+  receipt?: { tabId: number; standalone: boolean; skipped: number; sent: boolean }
   key: string
   source: Source
   file: Presentation

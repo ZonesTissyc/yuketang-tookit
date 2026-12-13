@@ -5,10 +5,15 @@ import { recordKey, type Course, type Presentation, type ExportTask } from '../s
 export const message = (e: unknown) => (e instanceof Error ? e.message : '操作失败，请重试')
 export const useStore = defineStore('workspace', {
   state: () => ({
+    drawer: false,
+    tabId: undefined as number | undefined,
+    scope: [] as string[],
+    direct: false,
     connection: null as Connection | null,
     courses: [] as Course[],
     archived: [] as Course[],
     coursePick: [] as string[],
+    toArchive: [] as string[],
     archivePick: [] as string[],
     selected: [] as string[],
     files: {} as Record<string, Presentation[]>,
@@ -27,7 +32,11 @@ export const useStore = defineStore('workspace', {
       return Object.values(state.files).flat()
     },
     picked(): Presentation[] {
-      return this.all.filter((f) => this.selected.includes(recordKey(this.connection!.source, f)))
+      return this.all.filter(
+        (f) =>
+          (!this.drawer || this.scope.includes(f.lesson.course.id)) &&
+          this.selected.includes(recordKey(this.connection!.source, f)),
+      )
     },
     records(state) {
       return new Map(
@@ -47,6 +56,7 @@ export const useStore = defineStore('workspace', {
       }
     },
     async load(tabId?: number) {
+      tabId ??= this.tabId
       const rev = ++this.revision
       this.scanId++
       this.loading = ''
@@ -63,6 +73,7 @@ export const useStore = defineStore('workspace', {
         ) {
           this.coursePick = []
           this.selected = []
+          this.toArchive = []
           this.archivePick = []
           this.archived = []
         }
@@ -71,6 +82,7 @@ export const useStore = defineStore('workspace', {
         this.files = {}
         this.errors = {}
         this.selected = []
+        this.toArchive = this.toArchive.filter((id) => courses.some((c) => c.id === id))
         this.coursePick = this.coursePick.filter((id) => courses.some((c) => c.id === id))
       } catch (e) {
         if (this.revision === rev) {
@@ -89,6 +101,10 @@ export const useStore = defineStore('workspace', {
     },
     async scan(ids: string[], only?: string) {
       if (!this.connection) return
+      if (this.drawer) {
+        ids = ids.filter((id) => this.scope.includes(id))
+        if (this.direct) only = this.connection.hint.lesson
+      }
       const source = this.connection.source
       const revision = ++this.scanId
       for (const id of ids) {
@@ -118,9 +134,11 @@ export const useStore = defineStore('workspace', {
           files: this.picked,
           freshOnly,
         })
-        this.notice = n
-          ? '已添加 ' + n + ' 份课件'
-          : '没有新增任务。请检查已下载、待核对及进行中的文件。'
+        this.notice = this.drawer
+          ? ''
+          : n
+            ? '已添加 ' + n + ' 份课件'
+            : '没有新增任务。请检查已下载、待核对及进行中的文件。'
         if (n) this.selected = []
         await this.refreshTasks(false)
         return n > 0

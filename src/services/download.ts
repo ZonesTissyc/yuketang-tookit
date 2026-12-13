@@ -10,7 +10,10 @@ export async function downloadPdf(url: string, filename: string) {
 export async function waitForDownload(id: number, signal: AbortSignal) {
   while (true) {
     if (signal.aborted) {
+      // 浏览器有可能已完成写入，取消请求本身不能证明文件未保存。
       await chrome.downloads.cancel(id).catch(() => {})
+      const [final] = await chrome.downloads.search({ id })
+      if (final?.state === 'complete') return
       signal.throwIfAborted()
     }
     const [item] = await chrome.downloads.search({ id })
