@@ -1,5 +1,14 @@
 import { defineExtensionMessaging } from '@webext-core/messaging'
-import type { Course, ExportTask, Source, LocationHint, Presentation, Section } from '../shared/model'
+import type {
+  Course,
+  ExportTask,
+  Source,
+  LocationHint,
+  Presentation,
+  Section,
+  MemberList,
+  RosterTask,
+} from '../shared/model'
 export interface ScanResult {
   files: Presentation[]
   errors: string[]
@@ -25,10 +34,20 @@ interface Protocol {
   openPanel(input: { section: Section; ongoing?: boolean }): Promise<void>
   quick(input: Record<string, never>): Promise<string>
   courses(input: { source: Source; archive: boolean }): Promise<Course[]>
+  members(input: { source: Source; course: Course }): Promise<MemberList>
   scan(input: { source: Source; course: Course; lesson?: string }): Promise<ScanResult>
   change(input: Change): Promise<{ id: string; error: string }[]>
   enqueue(input: { source: Source; files: Presentation[]; freshOnly: boolean }): Promise<number>
   tasks(input: { verify: boolean }): Promise<ExportTask[]>
+  rosters(input: { verify: boolean }): Promise<RosterTask[]>
+  rosterSave(input: {
+    source: Source
+    course: Course
+    count: number
+    filename: string
+    downloadId: number
+  }): Promise<RosterTask>
+  rosterControl(input: { action: 'show'; id: string }): Promise<void>
   control(input: {
     action: 'retry' | 'cancel' | 'resume' | 'show'
     ids: string[]

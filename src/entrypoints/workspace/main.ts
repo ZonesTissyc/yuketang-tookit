@@ -10,7 +10,7 @@ const drawer = window !== window.top
 const router = createRouter({
   history: drawer ? createMemoryHistory() : createWebHashHistory(),
   routes: [
-    { path: '/:section(courses|files|archive|tasks|settings)', component: App },
+    { path: '/:section(courses|files|archive|members|tasks|settings)', component: App },
     { path: '/:rest(.*)*', redirect: '/courses' },
   ],
 })
@@ -25,7 +25,7 @@ async function start() {
       if (resume && !router.currentRoute.value.query.ongoing) return
       if (
         typeof section === 'string' &&
-        ['courses', 'archive', 'files', 'tasks', 'settings'].includes(section)
+        ['courses', 'archive', 'files', 'members', 'tasks', 'settings'].includes(section)
       )
         return router.replace('/' + section + (section === 'tasks' && ongoing ? '?ongoing=1' : ''))
     }

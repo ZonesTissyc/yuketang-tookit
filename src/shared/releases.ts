@@ -4,6 +4,14 @@ export const repository = 'https://github.com/ZonesTissyc/yuketang-tookit'
 export const latestRelease = 'https://api.github.com/repos/ZonesTissyc/yuketang-tookit/releases/latest'
 export const changelog = [
   {
+    version: '1.2.0',
+    changes: [
+      '新增查看课程成员：在课程页或管理页查看学生名单，可按姓名、学号、班级、学院搜索。',
+      '成员名单可导出为 Excel，包含学生名单与课程信息两个工作表。',
+      '下载任务可按课件导出和成员名单分类查看，名单保存完成后顶部提示人数与位置。',
+    ],
+  },
+  {
     version: '1.1.0',
     changes: [
       '在雨课堂右侧栏选择课件，跨课程批量保存 PDF。',

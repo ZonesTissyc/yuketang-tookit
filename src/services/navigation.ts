@@ -1,6 +1,7 @@
 import { onMessage, sendMessage, type Display } from '../messaging'
 import { connect } from '../integrations/client'
 import { courses, scan } from '../integrations/api'
+import { members } from '../integrations/members'
 import { hint, site } from '../integrations/location'
 import { active, matchesSource, type Section } from '../shared/model'
 import type { installQueue } from './queue'
@@ -64,6 +65,7 @@ export function navigation({ submit, ongoing }: ReturnType<typeof installQueue>)
   onMessage('openPanel', ({ data, sender }) => open(sender.tab, data.section, data.ongoing))
   onMessage('connect', ({ data }) => connect(data.tabId))
   onMessage('courses', ({ data }) => courses(data.source, data.archive))
+  onMessage('members', ({ data }) => members(data.source, data.course))
   onMessage('scan', ({ data }) => scan(data.source, data.course, data.lesson))
   onMessage('quick', async ({ sender }) => {
     const tab = sender.tab

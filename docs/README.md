@@ -3,6 +3,7 @@
 - [安装及快速使用](../README.md)
 - [课件导出、增量下载与取消](features/courseware-export.md)
 - [归档和恢复课程](features/course-archive.md)
+- [查看课程成员](course-members.md)
 - [权限和本地数据](storage-and-permissions.md)
 - [常见问题](troubleshooting.md)
 - [平台适配](platform-compatibility.md)

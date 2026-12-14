@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { summary } from '../../src/shared/summary'
+import { rosterFailed, rosterSaved, summary } from '../../src/shared/summary'
 describe('按提交汇总下载结果', () => {
   it('仍在处理或等待恢复的批次不提示完成', () => {
     expect(summary(['done', 'saving'], 0)).toBeUndefined()
@@ -18,6 +18,20 @@ describe('按提交汇总下载结果', () => {
       tone: 'success',
       text: '已下载 2 份',
       detail: expect.stringContaining('课件导出'),
+    })
+  })
+  it('名单提示带人数、课程与成员名单目录', () => {
+    expect(rosterSaved('生物文本挖掘', 68)).toEqual({
+      text: '已保存 68 人的成员名单',
+      tone: 'success',
+      detail: expect.stringContaining('成员名单'),
+    })
+    expect(rosterSaved('生物文本挖掘', 68).detail).toContain('生物文本挖掘')
+    expect(rosterSaved('生物文本挖掘', 68).detail).not.toContain('课件导出')
+    expect(rosterFailed('下载中断')).toEqual({
+      text: '成员名单保存失败',
+      tone: 'error',
+      detail: '下载中断',
     })
   })
 })

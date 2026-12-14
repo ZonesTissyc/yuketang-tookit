@@ -50,6 +50,7 @@ function expand() {
       >课件导出</RouterLink
     >
     <RouterLink to="/archive">课程归档</RouterLink>
+    <RouterLink to="/members">课程成员</RouterLink>
     <RouterLink to="/tasks">下载任务</RouterLink>
     <RouterLink
       to="/settings"

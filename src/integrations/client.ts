@@ -32,10 +32,11 @@ export function parse<T>(schema: z.ZodType<T>, value: unknown): T {
   return result.data
 }
 
-export async function request(
+async function call(
   source: Pick<Source, 'tabId' | 'origin'>,
   path: string,
-  write?: { classroom_id: number; action: number },
+  write: { classroom_id: number; action: number } | undefined,
+  raw: boolean,
 ) {
   if (!site(source.origin) || !path.startsWith('/')) throw new SessionError('来源页面无效')
   const [execution] = await chrome.scripting
@@ -47,7 +48,7 @@ export async function request(
         origin: string,
         route: string,
         body: { classroom_id: number; action: number } | null,
-      ) => {
+      ): Promise<{ status: number; json?: unknown; detail?: string }> => {
         if (location.origin !== origin || new URL(route, origin).origin !== origin)
           return { status: 401 }
         const headers: Record<string, string> = {}
@@ -64,7 +65,18 @@ export async function request(
             body: body ? JSON.stringify(body) : undefined,
             signal: AbortSignal.timeout(20000),
           })
-          if (!response.ok) return { status: response.status }
+          // 开放接口用 msg 说明原因（如「系统异常」），一并带回以免只剩状态码。
+          if (!response.ok) {
+            const detail = await response
+              .json()
+              .then((json: unknown) =>
+                json && typeof (json as { msg?: unknown }).msg === 'string'
+                  ? ((json as { msg: string }).msg)
+                  : '',
+              )
+              .catch(() => '')
+            return { status: response.status, detail }
+          }
           try {
             const json = await response.json()
             return { status: 200, json }
@@ -83,8 +95,22 @@ export async function request(
   if (!result || result.status === 401) throw new SessionError('登录失效，请重新打开已登录的雨课堂页面')
   if (result.status === 403) throw Error('没有访问权限')
   if (result.status !== 200)
-    throw Error(result.status ? '雨课堂请求失败 ' + result.status : '网络请求失败，请重试')
-  return unpack(result.json)
+    throw Error(
+      result.detail ||
+        (result.status ? '雨课堂请求失败 ' + result.status : '网络请求失败，请重试'),
+    )
+  // 开放接口自带 success/msg，没有 errcode，需要拿到完整包装自行判断。
+  return raw ? result.json : unpack(result.json)
+}
+export function request(
+  source: Pick<Source, 'tabId' | 'origin'>,
+  path: string,
+  write?: { classroom_id: number; action: number },
+) {
+  return call(source, path, write, false)
+}
+export function rawRequest(source: Pick<Source, 'tabId' | 'origin'>, path: string) {
+  return call(source, path, undefined, true)
 }
 async function account(source: Pick<Source, 'tabId' | 'origin'>) {
   const data = await request(source, '/v2/api/web/userinfo')

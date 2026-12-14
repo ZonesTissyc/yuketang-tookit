@@ -16,11 +16,13 @@ import {
   RefreshCw,
   PanelLeft,
   ExternalLink,
+  Users,
   X,
 } from 'lucide-vue-next'
 import { useStore } from '../../features/store'
 import Courses from '../../features/Courses.vue'
 import FilesPanel from '../../features/Files.vue'
+import Members from '../../features/Members.vue'
 import { active } from '../../shared/model'
 import { sendMessage } from '../../messaging'
 import ArchiveDialog from '../../features/ArchiveDialog.vue'
@@ -34,6 +36,7 @@ const sections = [
   { path: '/courses', name: '我的课程', icon: BookOpen },
   { path: '/files', name: '课件管理', icon: Files },
   { path: '/archive', name: '课程归档', icon: Archive },
+  { path: '/members', name: '课程成员', icon: Users },
   { path: '/tasks', name: '下载任务', icon: ArrowDownToLine },
   { path: '/settings', name: '设置', icon: Settings2 },
 ]
@@ -42,6 +45,11 @@ const pending = computed(() => s.tasks.filter((t) => active.includes(t.phase)).l
 const updates = useUpdates()
 const collapsed = ref(false)
 const origin = computed(() => s.connection?.source.origin)
+function refresh() {
+  if (route.path === '/tasks') void s.refreshTasks()
+  else if (route.path === '/members' && s.memberPick) void s.loadMembers(s.memberPick, true)
+  else void reload()
+}
 async function reload(tabId?: number) {
   await s.load(tabId)
   const { course, lesson } = s.connection?.hint ?? {}
@@ -145,7 +153,7 @@ onUnmounted(() => {
       >
     </aside>
     <main>
-      <DrawerHeader v-if="s.drawer" @refresh="route.path === '/tasks' ? s.refreshTasks() : reload()" />
+      <DrawerHeader v-if="s.drawer" @refresh="refresh" />
       <header v-else>
         <button class="icon menu" aria-label="切换导航" @click="collapsed = !collapsed">
           <PanelLeft />
@@ -157,7 +165,7 @@ onUnmounted(() => {
           title="刷新"
           v-if="route.path !== '/settings'"
           :disabled="s.busy || !!s.loading"
-          @click="route.path === '/tasks' ? s.refreshTasks() : reload()"
+          @click="refresh"
         >
           <RefreshCw />
         </button>
@@ -196,6 +204,7 @@ onUnmounted(() => {
 
         <FilesPanel v-else-if="route.path === '/files'" />
       </template>
+      <Members v-else-if="route.path === '/members'" />
       <Tasks
         v-else-if="route.path === '/tasks'"
         :key="route.fullPath"
