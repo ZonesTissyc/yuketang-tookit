@@ -5,6 +5,7 @@ import writeXlsxFile, {
   type Sheet,
 } from 'write-excel-file/browser'
 import { day, rosterLocation, segment, type Course, type MemberList } from '../shared/model'
+import { rememberName } from '../services/naming'
 
 type Value = string | number
 /** 导出表就是二维数据，样式在写文件时才叠加，方便脱离浏览器单测。 */
@@ -114,6 +115,8 @@ export async function saveRoster(course: Course, list: MemberList) {
   const url = URL.createObjectURL(await file.toBlob())
   const filename = rosterPath(course)
   try {
+    // 与课件一致：blob: 下载要靠建议名才会落到名单目录。
+    await rememberName(url, filename).catch(() => {})
     const id = await chrome.downloads.download({
       url,
       filename,
