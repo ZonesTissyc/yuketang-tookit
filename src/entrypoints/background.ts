@@ -3,6 +3,7 @@ import { navigation } from '../services/navigation'
 
 import { installQueue } from '../services/queue'
 import { installRoster } from '../services/roster'
+import { installNaming } from '../services/naming'
 import { onMessage } from '../messaging'
 import { changeCourses } from '../integrations/archive'
 import { refreshHome } from '../integrations/home'
@@ -17,6 +18,7 @@ export default defineBackground(() => {
     }
   })
   navigation(installQueue())
+  installNaming()
   installRoster()
   onMessage('change', async ({ data, sender }) => {
     const verb = data.archive ? '归档' : '恢复'

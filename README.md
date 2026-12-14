@@ -1,6 +1,6 @@
 # 雨课堂工具助手
 
-**1.2.0** · [Edge 加载项商店](https://microsoftedge.microsoft.com/addons/detail/%E9%9B%A8%E8%AF%BE%E5%A0%82%E5%B7%A5%E5%85%B7%E5%8A%A9%E6%89%8B/imbcjaljdpbeegmdckaoefkalokkhfij) · [GitHub 仓库](https://github.com/ZonesTissyc/yuketang-tookit) · [使用文档](docs/README.md) · [MIT 许可证](LICENSE)
+**1.2.1** · [Edge 加载项商店](https://microsoftedge.microsoft.com/addons/detail/%E9%9B%A8%E8%AF%BE%E5%A0%82%E5%B7%A5%E5%85%B7%E5%8A%A9%E6%89%8B/imbcjaljdpbeegmdckaoefkalokkhfij) · [GitHub 仓库](https://github.com/ZonesTissyc/yuketang-tookit) · [使用文档](docs/README.md) · [MIT 许可证](LICENSE)
 
 ![首页快捷入口与跨课程导出侧栏](docs/images/drawer.png)
 

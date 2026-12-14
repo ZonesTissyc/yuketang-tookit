@@ -4,6 +4,12 @@ export const repository = 'https://github.com/ZonesTissyc/yuketang-tookit'
 export const latestRelease = 'https://api.github.com/repos/ZonesTissyc/yuketang-tookit/releases/latest'
 export const changelog = [
   {
+    version: '1.2.1',
+    changes: [
+      '修复部分 Chromium 版本下载课件和成员名单时忽略中文目录与文件名，文件落在下载目录根部并变成一段随机编号。',
+    ],
+  },
+  {
     version: '1.2.0',
     changes: [
       '新增查看课程成员：在课程页或管理页查看学生名单，可按姓名、学号、班级、学院搜索。',

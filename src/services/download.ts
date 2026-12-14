@@ -1,10 +1,13 @@
 import type { Slide, DownloadRecord } from '../shared/model'
+import { rememberName } from './naming'
 
 export async function lookup(id: number): Promise<DownloadRecord> {
   const [item] = await chrome.downloads.search({ id })
   return { id, exists: !item ? 'unknown' : item.exists ? 'present' : 'missing' }
 }
 export async function downloadPdf(url: string, filename: string) {
+  // blob: 下载的 filename 参数会被浏览器忽略，先登记建议名再交给下载接口。
+  await rememberName(url, filename).catch(() => {})
   return await chrome.downloads.download({ url, filename, saveAs: false, conflictAction: 'uniquify' })
 }
 export async function waitForDownload(id: number, signal: AbortSignal) {
