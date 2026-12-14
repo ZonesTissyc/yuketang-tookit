@@ -30,16 +30,53 @@ export interface DocumentData {
   title: string
   slides: Slide[]
 }
+export interface Member {
+  id: string
+  name: string
+  number: string
+  className: string
+  department: string
+  unbound: boolean
+  /** 头像地址，仅用于当场显示：不写入导出文件，也不缓存。 */
+  avatar: string
+}
+export interface MemberList {
+  total: number
+  members: Member[]
+  errors: string[]
+}
 export interface LocationHint {
   course?: string
   lesson?: string
 }
-export type Section = 'courses' | 'files' | 'archive' | 'tasks' | 'settings'
+export type Section = 'courses' | 'files' | 'archive' | 'members' | 'tasks' | 'settings'
 export type Phase =
   'waiting' | 'reading' | 'images' | 'creating' | 'saving' | 'paused' | 'done' | 'failed' | 'cancelled'
 export interface DownloadRecord {
   id: number
   exists: 'present' | 'missing' | 'unknown'
+}
+/** 成员名单只有一次写文件，失败也没有可恢复的中间态。 */
+export type RosterPhase = 'saving' | 'done' | 'failed'
+export interface RosterTask {
+  kind: 'roster'
+  id: string
+  source: Source
+  course: Course
+  count: number
+  created: number
+  phase: RosterPhase
+  filename: string
+  error: string
+  download?: DownloadRecord
+}
+export const rosterActive: RosterPhase[] = ['saving']
+export function rosterMatches(task: RosterTask, source: Source, course?: string) {
+  return (
+    task.source.origin === source.origin &&
+    task.source.account === source.account &&
+    (!course || task.course.id === course)
+  )
 }
 export interface ExportTask {
   id: string
@@ -84,7 +121,9 @@ export function segment(text: string, max = 74) {
       .replace(/[. ]+$/, '') || '未命名'
   return /^(con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$)/i.test(clean) ? '_' + clean : clean
 }
-export const downloadRoot = '雨课堂(yuketang-tookit)/课件导出'
+export const toolRoot = '雨课堂(yuketang-tookit)'
+export const downloadRoot = toolRoot + '/课件导出'
+export const rosterLocation = toolRoot + '/成员名单'
 export const defaultLocation = '浏览器下载目录 / ' + downloadRoot.replaceAll('/', ' / ')
 export function courseLocation(files: Presentation[]) {
   const folders = new Set(files.map((file) => segment(file.lesson.course.folder)))

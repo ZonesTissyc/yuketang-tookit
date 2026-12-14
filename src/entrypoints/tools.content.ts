@@ -79,6 +79,13 @@ export default defineContentScript({
  svg{height:16px;width:16px}
  @media(max-width:900px){button{padding-inline:7px}div{gap:5px}svg{display:none}}`
           container.append(style)
+          const icons: Record<string, string> = {
+            courses: 'M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 17h7 M17.5 14v7',
+            archive: 'M3 4h18v4H3z M5 8v12h14V8 M10 12h4',
+            members:
+              'M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2 M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8z M22 21v-2a4 4 0 0 0-3-3.87 M16 3.13a4 4 0 0 1 0 7.75',
+            files: 'M12 3v12 M7 10l5 5 5-5 M4 15v5h16v-5',
+          }
           const add = (label: string, section?: Section) => {
             const button = document.createElement('button')
             button.type = 'button'
@@ -89,14 +96,7 @@ export default defineContentScript({
             svg.setAttribute('viewBox', '0 0 24 24')
             svg.setAttribute('aria-hidden', 'true')
             const icon = document.createElementNS(svg.namespaceURI, 'path')
-            icon.setAttribute(
-              'd',
-              section === 'archive'
-                ? 'M3 4h18v4H3z M5 8v12h14V8 M10 12h4'
-                : label === '雨课堂工具助手'
-                  ? 'M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 17h7 M17.5 14v7'
-                  : 'M12 3v12 M7 10l5 5 5-5 M4 15v5h16v-5',
-            )
+            icon.setAttribute('d', icons[section ?? ''] ?? icons.files!)
             icon.setAttribute('fill', 'none')
             icon.setAttribute('stroke', 'currentColor')
             icon.setAttribute('stroke-width', '2')
@@ -133,7 +133,11 @@ export default defineContentScript({
             add('雨课堂工具助手', 'courses')
             add('批量导出课件', 'courses')
             add('课程归档', 'archive')
-          } else add(report.lesson ? '导出本次课件' : '导出课件', 'files')
+          } else if (report.lesson) add('导出本次课件', 'files')
+          else {
+            add('导出课件', 'files')
+            add('查看成员', 'members')
+          }
         },
       })
       if (revision !== generation || !anchor.isConnected || !ctx.isValid) return

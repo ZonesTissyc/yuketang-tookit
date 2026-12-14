@@ -2,6 +2,7 @@ import { receipt, deliver } from '../services/receipt'
 import { navigation } from '../services/navigation'
 
 import { installQueue } from '../services/queue'
+import { installRoster } from '../services/roster'
 import { onMessage } from '../messaging'
 import { changeCourses } from '../integrations/archive'
 import { refreshHome } from '../integrations/home'
@@ -16,6 +17,7 @@ export default defineBackground(() => {
     }
   })
   navigation(installQueue())
+  installRoster()
   onMessage('change', async ({ data, sender }) => {
     const verb = data.archive ? '归档' : '恢复'
     const target = receipt(sender, data.source.tabId)
