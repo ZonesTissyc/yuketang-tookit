@@ -4,6 +4,10 @@ export const repository = 'https://github.com/ZonesTissyc/yuketang-tookit'
 export const latestRelease = 'https://api.github.com/repos/ZonesTissyc/yuketang-tookit/releases/latest'
 export const changelog = [
   {
+    version: '1.2.2',
+    changes: ['扩展名称更新为“雨课堂工具助手 - 批量导出课件 | 课程归档”，功能与权限保持不变。'],
+  },
+  {
     version: '1.2.1',
     changes: [
       '修复部分 Chromium 版本下载课件和成员名单时忽略中文目录与文件名，文件落在下载目录根部并变成一段随机编号。',
