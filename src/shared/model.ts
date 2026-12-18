@@ -21,6 +21,8 @@ export interface Presentation {
   lesson: Lesson
   index: number
   count: number
+  /** 同一课堂有多份课件时站点返回的课件名称，用于在列表中区分。 */
+  name?: string
 }
 export interface Slide {
   index: number
@@ -112,6 +114,12 @@ export function day(time: number) {
     String(d.getMonth() + 1).padStart(2, '0'),
     String(d.getDate()).padStart(2, '0'),
   ].join('-')
+}
+/** 同一课堂多份课件的区分文字；单份课件不需要后缀。 */
+export function coursewareLabel(file: Presentation) {
+  if (file.count <= 1) return ''
+  const name = file.name?.trim()
+  return name && name !== file.lesson.title ? name : '课件 ' + file.index
 }
 export function segment(text: string, max = 74) {
   const clean =

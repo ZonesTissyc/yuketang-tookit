@@ -4,6 +4,13 @@ export const repository = 'https://github.com/ZonesTissyc/yuketang-tookit'
 export const latestRelease = 'https://api.github.com/repos/ZonesTissyc/yuketang-tookit/releases/latest'
 export const changelog = [
   {
+    version: '1.2.3',
+    changes: [
+      '移除课件预览页面的“保存 PDF”按钮，统一从课堂报告的“导出本次课件”入口选择课件。',
+      '同一课堂有多份课件时，在课件列表和下载选项中显示课件文件名。',
+    ],
+  },
+  {
     version: '1.2.2',
     changes: ['扩展名称更新为“雨课堂工具助手 - 批量导出课件 | 课程归档”，功能与权限保持不变。'],
   },

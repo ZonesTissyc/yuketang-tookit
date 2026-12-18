@@ -15,11 +15,12 @@ WXT 构建 Manifest V3，扩展由网页内容脚本、Vue 管理页、后台 Se
 | 课程 | GET /v2/api/web/courses/list?identity=2 |
 | 活动 | GET /v2/api/web/logs/learn/{classroomId} |
 | 回顾 | GET /api/v3/classroom-report/student/review |
+| 课堂小结 | GET /api/v3/lesson-summary/student |
 | 课件 | GET /api/v3/lesson-summary/student/presentation |
 | 已归档 | GET /v2/api/web/classroom_archive |
 | 归档与恢复 | POST /v2/api/web/classroom_archive_set |
 
-接口校验包括 HTTP 状态、业务码和字段结构。首页的 classroom_id 与归档页的 id 统一为字符串。课堂活动 type=14，courseware_id 用于查询课堂回顾。时间线中的 presentationId 或 pres 产生具体课件。长标识保持字符串精度。
+接口校验包括 HTTP 状态、业务码和字段结构。首页的 classroom_id 与归档页的 id 统一为字符串。课堂活动 type=14，courseware_id 用于查询课堂回顾。时间线中的 presentationId 或 pres 产生具体课件。同一课堂存在多份课件时，额外读取课堂小结的 presentations 标题作为列表中的课件名称，读取失败只退回序号，不影响扫描。长标识保持字符串精度。
 
 ## 下载与恢复
 

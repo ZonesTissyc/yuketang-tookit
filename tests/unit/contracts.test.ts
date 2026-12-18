@@ -3,7 +3,7 @@ import { hint, site } from '../../src/integrations/location'
 import { unpack, verify } from '../../src/integrations/client'
 import { parseDocument, scan, courses } from '../../src/integrations/api'
 import { toggleRange, selectionInfo } from '../../src/features/selection'
-import { segment, pathFor, recordKey, type Presentation } from '../../src/shared/model'
+import { segment, pathFor, recordKey, coursewareLabel, type Presentation } from '../../src/shared/model'
 import { fetchImage } from '../../src/services/pdf'
 const origin = 'https://changjiang.yuketang.cn'
 const source = { tabId: 1, origin, account: '9' }
@@ -32,6 +32,12 @@ describe('选择和文件规则', () => {
   })
   it('生成相对路径并保留多课件序号', () => {
     expect(pathFor(file, '')).toBe('雨课堂(yuketang-tookit)/课件导出/数学/数列 课件 01.pdf')
+  })
+  it('多课件优先显示课件名称，缺失或同名时退回序号', () => {
+    expect(coursewareLabel({ ...file, name: '数列基础' })).toBe('数列基础')
+    expect(coursewareLabel({ ...file, name: '数列' })).toBe('课件 1')
+    expect(coursewareLabel(file)).toBe('课件 1')
+    expect(coursewareLabel({ ...file, count: 1, name: '数列基础' })).toBe('')
   })
   it('账号、站点和课程隔离，19 位 ID 不丢失精度', () => {
     const key = recordKey(source, file)
@@ -96,7 +102,7 @@ describe('接口与网页适配', () => {
     fixture({ '/v2/api/web/courses/list': { list: [1, 2].map((id) => ({ id, name: '同名' })) } })
     expect((await courses(source)).map((c) => c.folder)).toEqual(['同名 - 1', '同名 - 2'])
   })
-  it('一堂多个课件且重复引用只保留一次', async () => {
+  it('一堂多个课件时读取课件名称且重复引用只保留一次', async () => {
     fixture({
       '/v2/api/web/logs/learn/8': {
         activities: [
@@ -107,12 +113,52 @@ describe('接口与网页适配', () => {
       '/api/v3/classroom-report/student/review': {
         timelineList: [{ pres: 'a' }, { presentationId: 'b' }, { presentationId: 'a' }],
       },
+      '/api/v3/lesson-summary/student': {
+        presentations: [
+          { id: 'a', title: '数列基础' },
+          { id: 'b', title: '极限入门' },
+        ],
+      },
     })
     const result = await scan(source, course)
-    expect(result.files.map((f) => [f.id, f.count])).toEqual([
-      ['a', 2],
-      ['b', 2],
+    expect(result.files.map((f) => [f.id, f.count, f.name])).toEqual([
+      ['a', 2, '数列基础'],
+      ['b', 2, '极限入门'],
     ])
+  })
+  it('课件名称读取失败时仍返回课件列表', async () => {
+    fixture({
+      '/v2/api/web/logs/learn/8': { activities: [{ type: 14, courseware_id: '12' }] },
+      '/api/v3/classroom-report/student/review': {
+        timelineList: [{ pres: 'a' }, { pres: 'b' }],
+      },
+      '/api/v3/lesson-summary/student': { presentations: 'bad' },
+    })
+    const result = await scan(source, course)
+    expect(result.files.map((f) => [f.id, f.name])).toEqual([
+      ['a', undefined],
+      ['b', undefined],
+    ])
+    expect(result.errors).toEqual([])
+  })
+  it('只有一份课件时不额外读取课堂小结', async () => {
+    let calls = 0
+    const fixtures: Record<string, unknown> = {
+      '/v2/api/web/logs/learn/8': { activities: [{ type: 14, courseware_id: '12' }] },
+      '/api/v3/classroom-report/student/review': { timelineList: [{ pres: 'a' }] },
+    }
+    vi.stubGlobal('chrome', {
+      scripting: {
+        executeScript: async ({ args }: { args: string[] }) => {
+          const path = args[1]!.split('?')[0]!
+          if (path.includes('lesson-summary')) calls++
+          return [{ result: { status: 200, json: { code: 0, data: fixtures[path] ?? { user_id: 9 } } } }]
+        },
+      },
+    })
+    const result = await scan(source, course)
+    expect(result.files.map((f) => [f.id, f.count])).toEqual([['a', 1]])
+    expect(calls).toBe(0)
   })
   it('暂时错误最多重试三次', async () => {
     vi.useFakeTimers()

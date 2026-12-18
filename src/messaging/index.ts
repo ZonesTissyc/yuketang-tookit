@@ -32,7 +32,6 @@ interface Protocol {
   ownTab(input: Record<string, never>): Promise<number>
   connect(input: { tabId?: number }): Promise<Connection>
   openPanel(input: { section: Section; ongoing?: boolean }): Promise<void>
-  quick(input: Record<string, never>): Promise<string>
   courses(input: { source: Source; archive: boolean }): Promise<Course[]>
   members(input: { source: Source; course: Course }): Promise<MemberList>
   scan(input: { source: Source; course: Course; lesson?: string }): Promise<ScanResult>

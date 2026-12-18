@@ -29,7 +29,7 @@ async function open(tab: chrome.tabs.Tab | undefined, section?: Section, ongoing
   await chrome.tabs.update(existing.id, { url, active: true })
   await chrome.windows.update(existing.windowId, { focused: true })
 }
-export function navigation({ submit, ongoing }: ReturnType<typeof installQueue>) {
+export function navigation({ ongoing }: ReturnType<typeof installQueue>) {
   async function show(tab: chrome.tabs.Tab, data: Display) {
     if (!tab.id) return
     if ('section' in data && (data.resume || data.section === 'files')) {
@@ -67,21 +67,4 @@ export function navigation({ submit, ongoing }: ReturnType<typeof installQueue>)
   onMessage('courses', ({ data }) => courses(data.source, data.archive))
   onMessage('members', ({ data }) => members(data.source, data.course))
   onMessage('scan', ({ data }) => scan(data.source, data.course, data.lesson))
-  onMessage('quick', async ({ sender }) => {
-    const tab = sender.tab
-    if (!tab?.id) throw Error('未找到来源页面')
-    const { source, hint: where } = await connect(tab.id)
-    if (where.course && where.lesson) {
-      const course = (await courses(source)).find((c) => c.id === where.course)
-      if (course) {
-        const { files, errors } = await scan(source, course, where.lesson)
-        const now = hint((await chrome.tabs.get(tab.id)).url ?? '')
-        if (now.lesson !== where.lesson || now.course !== where.course) throw Error('课堂已切换')
-        if (files.length === 1 && !errors.length)
-          return (await submit(source, files[0]!)) ? '已加入下载' : '正在下载'
-      }
-    }
-    await display(tab.id, { section: 'files' })
-    return '请选择课件'
-  })
 }
