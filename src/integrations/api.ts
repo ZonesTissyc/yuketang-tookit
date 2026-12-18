@@ -58,6 +58,11 @@ const logs = z.object({
 const review = z.object({
   timelineList: z.array(z.object({ presentationId: id.nullish(), pres: id.nullish() })),
 })
+const summary = z.object({
+  presentations: z
+    .array(z.object({ id: id.nullish(), title: z.string().nullish() }))
+    .nullish(),
+})
 export async function scan(s: Source, course: Course, only?: string): Promise<ScanResult> {
   await verify(s)
   const files: Presentation[] = [],
@@ -94,8 +99,33 @@ export async function scan(s: Source, course: Course, only?: string): Promise<Sc
         const ids = [
           ...new Set(rows.map((r) => r.presentationId || r.pres).filter((p): p is string => !!p)),
         ]
+        const names = new Map<string, string>()
+        if (ids.length > 1) {
+          try {
+            const data = parse(
+              summary,
+              await request(s, '/api/v3/lesson-summary/student?lesson_id=' + encodeURIComponent(key)),
+            )
+            for (const row of data.presentations ?? []) {
+              const title = row.title?.trim()
+              if (row.id && title) names.set(row.id, title)
+            }
+          } catch (e) {
+            if (e instanceof SessionError) throw e
+            // 课件名称只用于区分列表项，读取失败时退回“课件 N”序号。
+          }
+        }
         ids.forEach((pid, i) => {
-          if (!seen.has(pid)) files.push({ id: pid, lesson, index: i + 1, count: ids.length })
+          if (!seen.has(pid)) {
+            const name = names.get(pid)
+            files.push({
+              id: pid,
+              lesson,
+              index: i + 1,
+              count: ids.length,
+              ...(name ? { name } : {}),
+            })
+          }
           seen.add(pid)
         })
       } catch (e) {

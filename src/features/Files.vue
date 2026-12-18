@@ -4,7 +4,7 @@ import { ChevronRight, ChevronDown, Download, FileText, FolderOpen, RefreshCw } 
 import { useRouter } from 'vue-router'
 import { useStore } from './store'
 import { selectionInfo, toggleRange } from './selection'
-import { day, courseLocation, type Presentation } from '../shared/model'
+import { day, courseLocation, coursewareLabel, type Presentation } from '../shared/model'
 import { sendMessage } from '../messaging'
 import Search from '../components/Search.vue'
 const s = useStore(),
@@ -26,7 +26,7 @@ const groups = computed(() =>
           return false
         const date = day(f.lesson.time)
         return (
-          (match || test(f.lesson.title)) &&
+          (match || test(f.lesson.title) || test(f.name ?? '')) &&
           (!date || ((!from.value || date >= from.value) && (!to.value || date <= to.value)))
         )
       })
@@ -131,7 +131,8 @@ function scanAll() {
           :class="{ chosen: s.selected.includes(s.key(file)) }"
         >
           <input type="checkbox" v-model="s.selected" :value="s.key(file)" /><FileText /><span
-            >{{ file.lesson.title }}<strong v-if="file.count > 1"> · 课件 {{ file.index }}</strong></span
+            >{{ file.lesson.title
+            }}<strong v-if="coursewareLabel(file)"> · {{ coursewareLabel(file) }}</strong></span
           ><time class="push">{{ day(file.lesson.time) }}</time
           ><span class="status">{{ record(file) }}</span>
         </label>

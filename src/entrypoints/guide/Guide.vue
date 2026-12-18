@@ -65,9 +65,8 @@ watch(
     <div class="columns">
       <div>
         <section>
-          <h2>保存当前课件</h2>
-          <p>进入课堂报告，在课件预览区点击「保存 PDF」。同一堂课有多份课件时，勾选需要的文件再下载。</p>
-          <figure><img src="/guide/save.png" alt="打印课件左侧的保存 PDF 按钮" /></figure>
+          <h2>导出课堂课件</h2>
+          <p>进入课堂报告，点击顶部的「导出本次课件」，在侧栏勾选本堂课的课件后下载。同一堂课有多份课件时会显示各自的文件名。</p>
         </section>
         <section>
           <h2>归档和恢复课程</h2>

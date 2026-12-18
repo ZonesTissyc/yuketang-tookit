@@ -1,6 +1,6 @@
 # 雨课堂工具助手
 
-**1.2.2** · [Edge 加载项商店](https://microsoftedge.microsoft.com/addons/detail/%E9%9B%A8%E8%AF%BE%E5%A0%82%E5%B7%A5%E5%85%B7%E5%8A%A9%E6%89%8B/imbcjaljdpbeegmdckaoefkalokkhfij) · [GitHub 仓库](https://github.com/ZonesTissyc/yuketang-tookit) · [使用文档](docs/README.md) · [MIT 许可证](LICENSE)
+**1.2.3** · [Edge 加载项商店](https://microsoftedge.microsoft.com/addons/detail/%E9%9B%A8%E8%AF%BE%E5%A0%82%E5%B7%A5%E5%85%B7%E5%8A%A9%E6%89%8B/imbcjaljdpbeegmdckaoefkalokkhfij) · [GitHub 仓库](https://github.com/ZonesTissyc/yuketang-tookit) · [使用文档](docs/README.md) · [MIT 许可证](LICENSE)
 
 ![首页快捷入口与跨课程导出侧栏](docs/images/drawer.png)
 
@@ -36,7 +36,7 @@ Chrome 及其他 Chromium 浏览器请按下节手动加载。
 
 ### 保存课件 PDF
 
-- 课堂报告的“课件”页，点击原站“打印课件”附近的“保存 PDF”。一门课堂只有一份课件时直接入队，多份时先在侧栏选择要保存的项目。
+- 进入课堂报告，点击课堂标题旁的“导出本次课件”，在侧栏勾选本堂课的课件后下载。同一堂课有多份课件时显示各自的文件名。
 - 跨课程：首页“批量导出课件” → 按名称、教师或学期筛选课程 → “选择课件” → 勾选课件后“下载 N 份 PDF”。从学习日志点“导出课件”则直接进入当前课程。
 - 增量下载：“仅显示未下载”与“仅下载未下载项”会跳过已存在或待核对的文件；同名文件自动编号，不覆盖旧文件。起止日期包含当天。
 - 找不到网页按钮时，点浏览器工具栏图标打开侧栏；“在新标签页打开”可换成独立管理页。

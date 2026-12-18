@@ -1,21 +1,13 @@
 import { installDrawer } from '../components/drawer'
 import { hint } from '../integrations/location'
 import { sendMessage } from '../messaging'
-import { defaultLocation, type Section } from '../shared/model'
+import type { Section } from '../shared/model'
 
 export default defineContentScript({
   matches: ['https://*.yuketang.cn/*'],
-  allFrames: true,
   runAt: 'document_idle',
   async main(ctx) {
-    const child = window.top !== window
-    if (
-      child &&
-      (!location.pathname.startsWith('/m/v2/lesson/student/') ||
-        window.location.ancestorOrigins[0] !== location.origin)
-    )
-      return
-    const resetDrawer = child ? undefined : installDrawer(ctx)
+    const resetDrawer = installDrawer(ctx)
     let enabled = (await chrome.storage.local.get('enhance')).enhance !== false
     let current: Element | undefined,
       remove: (() => void) | undefined,
@@ -30,21 +22,19 @@ export default defineContentScript({
     }
     async function update() {
       if (!ctx.isValid) return
-      resetDrawer?.()
+      resetDrawer()
       const path = location.pathname
       const report = hint(location.href)
       const home =
         path.startsWith('/v2/web/index') &&
         document.querySelector('.el-tabs__item.is-active')?.textContent?.includes('我听的课')
-      const selector = child
-        ? '.right-btn-wrapper .print-btn'
-        : home
-          ? '.index_search_container'
-          : report.lesson
-            ? '.lesson-header-left'
-            : report.course
-              ? '.log .radioTab > .el-radio-group'
-              : ''
+      const selector = home
+        ? '.index_search_container'
+        : report.lesson
+          ? '.lesson-header-left'
+          : report.course
+            ? '.log .radioTab > .el-radio-group'
+            : ''
       const anchor =
         enabled && selector
           ? Array.from(document.querySelectorAll<HTMLElement>(selector)).find(
@@ -65,7 +55,7 @@ export default defineContentScript({
         position: 'inline',
         inheritStyles: true,
         anchor,
-        append: child ? 'before' : report.lesson ? 'last' : 'after',
+        append: report.lesson ? 'last' : 'after',
         onMount(container) {
           const style = document.createElement('style')
           style.textContent = `:host{all:initial;display:inline-flex;vertical-align:top;flex:none;position:relative;z-index:2;margin:0 12px;align-self:center;margin-right:auto}
@@ -86,17 +76,16 @@ export default defineContentScript({
               'M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2 M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8z M22 21v-2a4 4 0 0 0-3-3.87 M16 3.13a4 4 0 0 1 0 7.75',
             files: 'M12 3v12 M7 10l5 5 5-5 M4 15v5h16v-5',
           }
-          const add = (label: string, section?: Section) => {
+          const add = (label: string, section: Section) => {
             const button = document.createElement('button')
             button.type = 'button'
-            if (child) button.title = '默认保存到 ' + defaultLocation + ' / 课程名称'
             const text = document.createElement('span')
             text.textContent = label
             const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg')
             svg.setAttribute('viewBox', '0 0 24 24')
             svg.setAttribute('aria-hidden', 'true')
             const icon = document.createElementNS(svg.namespaceURI, 'path')
-            icon.setAttribute('d', icons[section ?? ''] ?? icons.files!)
+            icon.setAttribute('d', icons[section] ?? icons.files!)
             icon.setAttribute('fill', 'none')
             icon.setAttribute('stroke', 'currentColor')
             icon.setAttribute('stroke-width', '2')
@@ -108,28 +97,23 @@ export default defineContentScript({
               event.stopPropagation()
               button.disabled = true
               try {
-                if (section) await sendMessage('drawer', { section, resume: label === '雨课堂工具助手' })
-                else {
-                  text.textContent = '正在读取…'
-                  text.textContent = await sendMessage('quick', {})
-                }
+                await sendMessage('drawer', {
+                  section,
+                  resume: label === '雨课堂工具助手',
+                })
               } catch (e) {
                 text.textContent = '操作失败，重试'
                 button.title = e instanceof Error ? e.message : '请检查登录状态'
               } finally {
                 button.disabled = false
                 ctx.setTimeout(() => {
-                  if (!button.disabled) {
-                    text.textContent = label
-                    if (child) button.title = '默认保存到 ' + defaultLocation + ' / 课程名称'
-                  }
+                  if (!button.disabled) text.textContent = label
                 }, 4000)
               }
             }
             container.append(button)
           }
-          if (child) add('保存 PDF')
-          else if (home) {
+          if (home) {
             add('雨课堂工具助手', 'courses')
             add('批量导出课件', 'courses')
             add('课程归档', 'archive')

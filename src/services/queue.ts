@@ -257,7 +257,6 @@ export function installQueue() {
     wake()
   })
   return {
-    submit: (source: Source, file: Presentation) => enqueue(source, [file], false),
     ongoing: async () => {
       await ready
       return jobs.filter((t) => active.includes(t.phase))
